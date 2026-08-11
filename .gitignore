@@ -1,0 +1,19 @@
+# Local-only dev docs — kept on disk, not tracked/pushed to the repo.
+/CLAUDE.md
+/docs/
+
+# Secrets / credentials — should never be committed.
+.env
+.env.*
+*.pem
+*.key
+*credentials*
+
+# OS / editor cruft.
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependency dirs, in case a future build tool is introduced.
+node_modules/

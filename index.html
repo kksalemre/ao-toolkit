@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AO Toolkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%8D%81</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+  /* ---------- Hero ---------- */
+  .hero{
+    position: relative;
+    overflow: hidden;
+    padding: var(--s-20) 0 var(--s-16);
+    border-bottom: 1px solid var(--border);
+  }
+  /* The single decorative element on the site: a soft aurora behind the
+     headline. Everything else is flat surfaces + hairlines. */
+  .hero::before{
+    content: "";
+    position: absolute;
+    top: -45%; left: 50%;
+    width: 1100px; height: 620px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    background:
+      radial-gradient(42% 46% at 30% 42%, rgba(74,158,255,0.20), transparent 70%),
+      radial-gradient(38% 42% at 68% 34%, rgba(63,207,142,0.16), transparent 70%),
+      radial-gradient(40% 44% at 52% 68%, rgba(160,110,255,0.14), transparent 70%);
+    filter: blur(70px);
+  }
+  .hero-inner{ position: relative; max-width: 720px; }
+  .hero h1{
+    font-size: clamp(34px, 5.2vw, 54px);
+    line-height: 1.06;
+    letter-spacing: -0.035em;
+    margin: var(--s-4) 0 var(--s-4);
+  }
+  .hero h1 .accent{
+    background: linear-gradient(100deg, var(--text) 30%, var(--text-mute));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p{ font-size: 16px; color: var(--text-dim); line-height: 1.65; max-width: 540px; }
+  .hero-actions{ display: flex; gap: var(--s-3); flex-wrap: wrap; margin-top: var(--s-6); }
+  .hero-meta{
+    display: flex; gap: var(--s-5); flex-wrap: wrap;
+    margin-top: var(--s-8); padding-top: var(--s-5);
+    border-top: 1px solid var(--border);
+    font-size: 12.5px; color: var(--text-mute);
+  }
+  .hero-meta b{ color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Sections ---------- */
+  .section{ padding: var(--s-16) 0; border-bottom: 1px solid var(--border); }
+  .section-head{ max-width: 620px; margin-bottom: var(--s-8); }
+  .section-head h2{ font-size: 28px; letter-spacing: -0.03em; margin: var(--s-3) 0 var(--s-2); }
+  .section-head p{ color: var(--text-dim); font-size: 14.5px; line-height: 1.6; }
+
+  /* ---------- Tool cards ---------- */
+  .tool-grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--s-4);
+  }
+  .tool-card{
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+    padding: var(--s-5);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    text-decoration: none;
+    color: var(--text);
+    transition: border-color .15s, background .15s, transform .15s;
+  }
+  .tool-card:hover{ border-color: var(--border-strong); background: var(--surface-2); transform: translateY(-2px); }
+  .tool-card .top{ display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+  .tool-card h3{ font-size: 15.5px; }
+  .tool-card p{ font-size: 13px; color: var(--text-dim); line-height: 1.6; }
+  .tool-card .arrow{ color: var(--text-faint); transition: transform .15s, color .15s; }
+  .tool-card:hover .arrow{ transform: translateX(3px); color: var(--text); }
+  .tool-card.soon{ opacity: .5; pointer-events: none; border-style: dashed; }
+
+  /* ---------- Feature list ---------- */
+  .feature-grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--s-6);
+  }
+  .feature h3{ font-size: 14.5px; margin-bottom: var(--s-2); }
+  .feature p{ font-size: 13px; color: var(--text-dim); line-height: 1.65; }
+  .feature .ico{
+    width: 34px; height: 34px; border-radius: var(--r-sm);
+    background: var(--surface-2); border: 1px solid var(--border);
+    display: grid; place-items: center; margin-bottom: var(--s-4);
+    color: var(--text-dim);
+  }
+  .feature .ico svg{ width: 17px; height: 17px; }
+
+  /* ---------- FAQ ---------- */
+  .faq{ display: grid; grid-template-columns: 260px minmax(0,1fr); gap: var(--s-10); }
+  .faq-item{ border-bottom: 1px solid var(--border); }
+  .faq-q{
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: var(--s-4);
+    background: none; border: none; color: var(--text); font-family: inherit;
+    font-size: 14.5px; font-weight: 500; text-align: left;
+    padding: var(--s-4) 0; cursor: pointer;
+  }
+  .faq-q:hover{ color: var(--text); }
+  .faq-q .chev{ color: var(--text-mute); font-size: 12px; transition: transform .2s; flex: none; }
+  .faq-item.open .faq-q .chev{ transform: rotate(180deg); }
+  .faq-a-wrap{ display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+  .faq-item.open .faq-a-wrap{ grid-template-rows: 1fr; }
+  .faq-a-inner{ overflow: hidden; }
+  .faq-a{ font-size: 13.5px; color: var(--text-dim); line-height: 1.7; padding-bottom: var(--s-4); max-width: 620px; }
+  @media (max-width: 760px){ .faq{ grid-template-columns: 1fr; gap: var(--s-4); } }
+
+  /* ---------- Closing CTA ---------- */
+  .cta{ text-align: center; padding: var(--s-16) 0; }
+  .cta h2{ font-size: 28px; letter-spacing: -0.03em; margin-bottom: var(--s-3); }
+  .cta p{ color: var(--text-dim); margin-bottom: var(--s-6); }
+  .cta .hero-actions{ justify-content: center; }
+
+  /* Reveal on scroll */
+  .reveal{ opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .5s ease; }
+  .reveal.visible{ opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+<div id="nav-root"></div>
+
+<main>
+  <section class="hero">
+    <div class="container">
+      <div class="hero-inner">
+        <p class="eyebrow">AO Toolkit</p>
+        <h1>Albion Online için<br><span class="accent">hesap yapan araçlar.</span></h1>
+        <p>Şehirler arası fiyat farkı, build maliyeti, craft kârı ve rafinasyon hesabı — hepsi canlı piyasa verisiyle, tek adreste.</p>
+        <div class="hero-actions">
+          <a class="btn btn--primary btn--lg" href="/albionitemprice/">Price Check'i aç</a>
+          <a class="btn btn--secondary btn--lg" href="#araclar">Tüm araçlar</a>
+        </div>
+        <div class="hero-meta">
+          <span><b>6</b> araç</span>
+          <span><b>2.8k+</b> item</span>
+          <span><b>1.4k+</b> tarif</span>
+          <span>Kurulum ve hesap gerekmez</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="araclar">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Araçlar</p>
+        <h2>Her biri tek bir işi yapar.</h2>
+        <p>Hepsi aynı canlı fiyat API'sini ve aynı paylaşılan item veritabanını kullanır.</p>
+      </div>
+      <div class="tool-grid">
+        <a class="tool-card reveal" href="/albionitemprice/">
+          <div class="top"><h3>Price Check</h3><span class="arrow">&rarr;</span></div>
+          <p>Bir item seç, hangi şehirde en ucuza satıldığını ve fiyatın ne kadar güncel olduğunu gör.</p>
+        </a>
+        <a class="tool-card reveal" href="/totalbuildprices/">
+          <div class="top"><h3>Build Prices</h3><span class="arrow">&rarr;</span></div>
+          <p>Tüm ekipman setini seç, en ucuza hangi şehirden toplayacağını hesapla.</p>
+        </a>
+        <a class="tool-card reveal" href="/craftprofitcalculator/">
+          <div class="top"><h3>Craft Profit</h3><span class="arrow">&rarr;</span></div>
+          <p>Malzeme maliyeti ile satış fiyatını karşılaştır, her kalite için kârı gör.</p>
+        </a>
+        <a class="tool-card reveal" href="/enchantcalculator/">
+          <div class="top"><h3>Enchant</h3><span class="arrow">&rarr;</span></div>
+          <p>Büyütmek mi ucuz, hazır almak mı — şehir bazında karşılaştır.</p>
+        </a>
+        <a class="tool-card reveal" href="/refinecalculator/">
+          <div class="top"><h3>Refining</h3><span class="arrow">&rarr;</span></div>
+          <p>Hammaddeyi işlenmiş kaynağa çevirmenin maliyeti ve net kârı.</p>
+        </a>
+        <a class="tool-card reveal" href="/goldprice/">
+          <div class="top"><h3>Gold Price</h3><span class="arrow">&rarr;</span></div>
+          <p>Saatlik altın fiyatı geçmişi, dönem özeti ve interaktif grafik.</p>
+        </a>
+        <div class="tool-card soon reveal">
+          <div class="top"><h3>Yakında</h3></div>
+          <p>Yeni araçlar için ayrılmış alan.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">Nasıl çalışır</p>
+        <h2>Tahmin değil, canlı veri.</h2>
+      </div>
+      <div class="feature-grid">
+        <div class="feature reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 10-13h-7l1-7z"/></svg></div>
+          <h3>Her hesapta taze fiyat</h3>
+          <p>Albion Online Data Project'in açık API'sinden, hesapladığın anda çekilir. Önbelleğe alınmış eski veri yok.</p>
+        </div>
+        <div class="feature reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/></svg></div>
+          <h3>Tüm şehirler yan yana</h3>
+          <p>7 şehrin fiyatı aynı tabloda; en avantajlı olan otomatik işaretlenir.</p>
+        </div>
+        <div class="feature reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div>
+          <h3>Gerçek net kâr</h3>
+          <p>Satış vergisi, setup fee, malzeme maliyeti ve return rate düşülmüş sonuç.</p>
+        </div>
+        <div class="feature reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+          <h3>Oyunun kendi verisi</h3>
+          <p>Tarifler ve item kategorileri isimden tahmin edilmedi; oyunun kendi veri dosyalarından çıkarıldı.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="faq">
+        <div class="reveal">
+          <p class="eyebrow">SSS</p>
+          <h2 style="font-size:24px; letter-spacing:-0.03em; margin-top:var(--s-3);">Sıkça sorulan sorular</h2>
+        </div>
+        <div class="reveal">
+          <div class="faq-item">
+            <button class="faq-q" type="button"><span>Bu araçlar ücretsiz mi?</span><span class="chev">&#9662;</span></button>
+            <div class="faq-a-wrap"><div class="faq-a-inner"><p class="faq-a">Evet, hepsi tamamen ücretsiz ve hesap oluşturmaya gerek yok.</p></div></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" type="button"><span>Veriler nereden geliyor?</span><span class="chev">&#9662;</span></button>
+            <div class="faq-a-wrap"><div class="faq-a-inner"><p class="faq-a">Fiyatlar, Albion Online Data Project'in herkese açık API'sinden geliyor — oyuncuların paylaştığı piyasa verisi. Tarifler ve item kategorileri ise oyunun kendi veri dosyalarından (ao-bin-dumps) çıkarıldı.</p></div></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" type="button"><span>Veriler ne sıklıkla güncelleniyor?</span><span class="chev">&#9662;</span></button>
+            <div class="faq-a-wrap"><div class="faq-a-inner"><p class="faq-a">Sabit bir aralık yok — her hesaplama yaptığında API'den o anki veri çekiliyor. Bazı şehir/kalite kombinasyonlarında veri eksik ya da eski olabilir; bu oyuncu katkısına bağlı.</p></div></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" type="button"><span>Mobilde kullanabilir miyim?</span><span class="chev">&#9662;</span></button>
+            <div class="faq-a-wrap"><div class="faq-a-inner"><p class="faq-a">Evet, tüm araçlar tarayıcıda çalışıyor ve dar ekranlara uyarlanmış durumda.</p></div></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" type="button"><span>Araçlardan alım satım yapabilir miyim?</span><span class="chev">&#9662;</span></button>
+            <div class="faq-a-wrap"><div class="faq-a-inner"><p class="faq-a">Hayır. Araçlar sadece hesaplama ve karşılaştırma yapar; alım satımı Albion Online içinde kendin gerçekleştirirsin.</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="container">
+      <h2>Bir araç seç, başla.</h2>
+      <p>Kurulum yok, hesap yok — aç ve kullan.</p>
+      <div class="hero-actions">
+        <a class="btn btn--primary btn--lg" href="/albionitemprice/">Price Check'i aç</a>
+        <a class="btn btn--secondary btn--lg" href="#araclar">Tüm araçlar</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="container">
+      © <span id="year"></span> AO Toolkit — bağımsız fan yapımı araçlar, Sandbox Interactive ile bağlantılı değildir.
+      Fiyatlar <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a> API'sinden gelir.
+      Albion Online veya Sandbox Interactive ile bağlantılı değildir.
+    </div>
+  </footer>
+</main>
+
+<script src="/assets/ui.js"></script>
+<script>
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  const homeRevealObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        entry.target.classList.add('visible');
+        homeRevealObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach((el, i) => {
+    el.style.transitionDelay = (i % 4) * 60 + 'ms';
+    homeRevealObserver.observe(el);
+  });
+
+  document.querySelectorAll('.faq-item').forEach(item => {
+    item.querySelector('.faq-q').addEventListener('click', () => {
+      const wasOpen = item.classList.contains('open');
+      document.querySelectorAll('.faq-item.open').forEach(o => o.classList.remove('open'));
+      if(!wasOpen) item.classList.add('open');
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AO Toolkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%8D%81</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://render.albiononline.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+  /* Page-specific: the cheapest-city cards shown above the full price tables. */
+  .best-grid{ display: grid; gap: var(--s-3); }
+  .best-card{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-4);
+    flex-wrap: wrap;
+    padding: var(--s-4) var(--s-5);
+    border: 1px solid rgba(63,207,142,0.35);
+    border-radius: var(--r-lg);
+    background: var(--green-bg);
+  }
+  .best-card .item{ font-size: 14px; font-weight: 600; }
+  .best-card .item .sub{
+    display: block; margin-top: 2px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--text-mute);
+  }
+  .best-card .where{ text-align: right; }
+  .best-card .city{ font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--green); }
+  .best-card .price{ font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  tbody tr.cheapest td{ background: var(--green-bg); }
+  tbody tr.cheapest td:first-child{ color: var(--text); font-weight: 600; }
+  .tag{
+    font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--green); margin-left: var(--s-2);
+  }
+  .age-fresh{ color: var(--green); }
+  .age-stale{ color: var(--text-mute); }
+</style>
+</head>
+<body>
+<div id="nav-root"></div>
+
+<main class="container">
+  <header class="page-head">
+    <div>
+      <h1 class="page-title">Price Check</h1>
+      <p class="page-sub">Pick an item and see which city sells it cheapest right now</p>
+    </div>
+  </header>
+
+  <div class="tool-layout">
+    <aside class="tool-controls">
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="step-num">1</span>
+          <h2 class="eyebrow">Pick items</h2>
+        </div>
+        <div class="field">
+          <label for="itemSearch">Search item (name or item ID)</label>
+          <input type="text" id="itemSearch" placeholder="e.g. royal robe, T5 sword...">
+        </div>
+        <div class="field-grid" style="margin-top:var(--s-3);">
+          <div class="field">
+            <label for="tierFilter">Tier</label>
+            <select id="tierFilter">
+              <option value="">All</option>
+              <option value="1">T1</option><option value="2">T2</option>
+              <option value="3">T3</option><option value="4">T4</option>
+              <option value="5">T5</option><option value="6">T6</option>
+              <option value="7">T7</option><option value="8">T8</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="enchantFilter">Enchantment</label>
+            <select id="enchantFilter">
+              <option value="0">.0 (base)</option>
+              <option value="1">.1</option><option value="2">.2</option>
+              <option value="3">.3</option><option value="4">.4</option>
+            </select>
+          </div>
+        </div>
+        <div id="searchResults" class="option-list"></div>
+
+        <div class="field" style="margin-top:var(--s-5);">
+          <span class="label">Selected items (<span id="selCount">0</span>)</span>
+          <div id="selectedChips" class="option-list"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="step-num">2</span>
+          <h2 class="eyebrow">Scan scope</h2>
+        </div>
+        <div class="field">
+          <span class="label">Qualities</span>
+          <div class="toggle-group" id="qualityToggles"></div>
+        </div>
+        <div class="field" style="margin-top:var(--s-4);">
+          <span class="label">Cities</span>
+          <div class="toggle-group" id="cityToggles"></div>
+        </div>
+      </section>
+
+      <div class="action-bar">
+        <button class="btn btn--primary" id="fetchBtn" type="button">Check prices</button>
+        <button class="btn btn--ghost" id="clearBtn" type="button">Clear</button>
+      </div>
+      <div class="status" id="statusMsg" aria-live="polite" aria-atomic="true"></div>
+
+    </aside>
+
+    <div class="tool-results" id="resultsWrap"></div>
+  </div>
+
+  <footer class="site-footer">
+    Prices come live from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a> API (europe.albion-online-data.com). The data is player-submitted, so some city/quality/enchantment combinations may be missing or stale — check the "last updated" column before you travel. Not affiliated with Albion Online or Sandbox Interactive.
+  </footer>
+</main>
+
+<script src="/assets/ui.js"></script>
+<script src="/assets/item-db.js"></script>
+<script>
+const CITIES = ["Caerleon","Bridgewatch","Lymhurst","Martlock","Thetford","Fort Sterling","Brecilien"];
+const QUALITY_LABELS = {1:"Normal",2:"Good",3:"Outstanding",4:"Excellent",5:"Masterpiece"};
+
+let selectedItems = new Map();            // fullId -> {id, en, tier, enchant}
+let selectedCities = new Set(CITIES);
+let selectedQualities = new Set([1]);
+let resultsAreLive = false;
+
+/* ---------- Selection UI ---------- */
+
+function renderQualityToggles(){
+  const el = document.getElementById("qualityToggles");
+  el.innerHTML = "";
+  Object.entries(QUALITY_LABELS).forEach(([q, label]) => {
+    q = parseInt(q);
+    const btn = korvyButton(label, "toggle", selectedQualities.has(q), () => {
+      if(selectedQualities.has(q)) selectedQualities.delete(q);
+      else selectedQualities.add(q);
+      renderQualityToggles();
+    });
+    el.appendChild(btn);
+  });
+}
+renderQualityToggles();
+
+function renderCityToggles(){
+  const el = document.getElementById("cityToggles");
+  el.innerHTML = "";
+  CITIES.forEach(city => {
+    const btn = korvyButton(city, "toggle", selectedCities.has(city), () => {
+      if(selectedCities.has(city)) selectedCities.delete(city);
+      else selectedCities.add(city);
+      renderCityToggles();
+    });
+    el.appendChild(btn);
+  });
+}
+renderCityToggles();
+
+function renderSelectedChips(){
+  const el = document.getElementById("selectedChips");
+  el.innerHTML = "";
+  document.getElementById("selCount").textContent = selectedItems.size;
+  if(selectedItems.size === 0){
+    el.innerHTML = '<span class="hint">Nothing selected yet.</span>';
+    return;
+  }
+  selectedItems.forEach(item => {
+    const btn = korvyIconButton(
+      korvyItemIconHtml(item.id) + escapeHtml(item.en) + " ×",
+      "option active",
+      `Remove ${escapeHtml(item.en)}`,
+      () => {
+        selectedItems.delete(item.id);
+        renderSelectedChips();
+        renderSearchResults();
+      }
+    );
+    el.appendChild(btn);
+  });
+}
+renderSelectedChips();
+
+function searchItems(query, tier){
+  query = query.trim().toLowerCase();
+  let results = ITEM_DB;
+  if(tier) results = results.filter(i => String(i.tier) === tier);
+  if(query){
+    results = results.filter(i =>
+      i.en.toLowerCase().includes(query) || i.id.toLowerCase().includes(query)
+    );
+  }
+  return results.slice(0, 30);
+}
+
+function buildItemId(baseId, enchant){
+  enchant = parseInt(enchant) || 0;
+  return enchant > 0 ? `${baseId}@${enchant}` : baseId;
+}
+
+function renderSearchResults(){
+  const query = document.getElementById("itemSearch").value;
+  const tier = document.getElementById("tierFilter").value;
+  const enchant = document.getElementById("enchantFilter").value;
+  const el = document.getElementById("searchResults");
+
+  if(!query.trim() && !tier){ el.innerHTML = ""; return; }
+
+  const results = searchItems(query, tier);
+  if(results.length === 0){
+    el.innerHTML = '<span class="hint">No matching items.</span>';
+    return;
+  }
+  el.innerHTML = "";
+  results.forEach(baseItem => {
+    const fullId = buildItemId(baseItem.id, enchant);
+    const suffix = parseInt(enchant) > 0 ? "." + enchant : "";
+    const displayName = baseItem.en + suffix;
+    const isSel = selectedItems.has(fullId);
+    const btn = korvyIconButton(
+      korvyItemIconHtml(fullId) + escapeHtml(displayName),
+      "option" + (isSel ? " active" : ""),
+      isSel ? `Remove ${escapeHtml(displayName)}` : `Add ${escapeHtml(displayName)}`,
+      () => {
+        if(selectedItems.has(fullId)) selectedItems.delete(fullId);
+        else selectedItems.set(fullId, { id: fullId, en: displayName, tier: baseItem.tier, enchant: parseInt(enchant) });
+        renderSelectedChips();
+        renderSearchResults();
+      }
+    );
+    el.appendChild(btn);
+  });
+}
+document.getElementById("itemSearch").addEventListener("input", renderSearchResults);
+document.getElementById("tierFilter").addEventListener("change", renderSearchResults);
+document.getElementById("enchantFilter").addEventListener("change", renderSearchResults);
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  selectedItems.clear();
+  renderSelectedChips();
+  renderSearchResults();
+  renderEmptyResults();
+  setStatus("");
+});
+
+function setStatus(msg, kind){
+  const el = document.getElementById("statusMsg");
+  el.className = "status" + (kind ? " " + kind : "");
+  el.textContent = msg;
+}
+
+/* ---------- API ---------- */
+
+async function fetchPrices(){
+  if(selectedItems.size === 0){ setStatus("Select at least one item first.", "err"); return; }
+  if(selectedCities.size === 0){ setStatus("Select at least one city.", "err"); return; }
+  if(selectedQualities.size === 0){ setStatus("Select at least one quality.", "err"); return; }
+
+  const btn = document.getElementById("fetchBtn");
+  korvySetBusy(btn, true, "Checking...");
+  document.getElementById("resultsWrap").innerHTML = korvySkeleton(6);
+  setStatus("Fetching current prices...");
+
+  const ids = Array.from(selectedItems.keys()).join(",");
+  const locations = Array.from(selectedCities).join(",");
+  const qualities = Array.from(selectedQualities).sort().join(",");
+  const url = `${korvyApiBase()}${encodeURIComponent(ids)}.json`
+            + `?locations=${encodeURIComponent(locations)}`
+            + `&qualities=${encodeURIComponent(qualities)}`;
+  const fetchedForServer = korvyGetServer();
+
+  try{
+    const resp = await fetch(url);
+    if(!resp.ok) throw new Error(`API returned HTTP ${resp.status}`);
+    const rows = await resp.json();
+    if(korvyGetServer() !== fetchedForServer){
+      // server changed mid-flight — stale response, don't render
+      document.getElementById("resultsWrap").innerHTML = korvyServerChangedNotice();
+      resultsAreLive = false;
+      setStatus("");
+      korvySetBusy(btn, false);
+      return;
+    }
+    // A 0 price means nobody has that item listed in that city right now.
+    const priced = (rows || []).filter(r => r.sell_price_min > 0);
+    if(priced.length === 0){
+      renderEmptyResults("No prices found",
+        "Nobody is selling this in the selected cities and qualities right now. Try more cities or another quality.");
+      setStatus("No price data for this selection.", "err");
+    } else {
+      renderResults(priced);
+      resultsAreLive = true;
+      setStatus(`${priced.length} price${priced.length === 1 ? "" : "s"} found.`, "ok");
+    }
+  }catch(err){
+    renderEmptyResults("Could not load prices", err.message);
+    setStatus("Failed to fetch data: " + err.message, "err");
+  }
+  korvySetBusy(btn, false);
+}
+document.getElementById("fetchBtn").addEventListener("click", fetchPrices);
+
+/* ---------- Rendering ---------- */
+
+function renderEmptyResults(title, detail){
+  resultsAreLive = false;
+  document.getElementById("resultsWrap").innerHTML = korvyEmpty(
+    title || "No prices yet",
+    detail || "Pick an item on the left, then check prices."
+  );
+}
+renderEmptyResults();
+
+document.addEventListener("korvy:serverchange", () => {
+  if(resultsAreLive){
+    document.getElementById("resultsWrap").innerHTML = korvyServerChangedNotice();
+    resultsAreLive = false;
+    setStatus("");
+  }
+});
+
+function renderResults(rows){
+  // Group every returned price by item, cheapest listing first.
+  const byItem = new Map();
+  rows.forEach(r => {
+    if(!byItem.has(r.item_id)) byItem.set(r.item_id, []);
+    byItem.get(r.item_id).push(r);
+  });
+  byItem.forEach(list => list.sort((a, b) => a.sell_price_min - b.sell_price_min));
+
+  const bestCards = [];
+  const tables = [];
+
+  byItem.forEach((list, itemId) => {
+    const meta = selectedItems.get(itemId);
+    const name = meta ? meta.en : itemId;
+    const best = list[0];
+
+    bestCards.push(`
+      <div class="best-card">
+        <div class="item">${escapeHtml(name)}<span class="sub">${escapeHtml(itemId)}</span></div>
+        <div class="where">
+          <div class="city">${escapeHtml(best.city)}</div>
+          <div class="price">${fmt(best.sell_price_min)} silver &middot; ${qualityLabel(best.quality)} &middot; ${timeAgo(best.sell_price_min_date)}</div>
+        </div>
+      </div>`);
+
+    const bodyRows = list.map((r, i) => `
+      <tr class="${i === 0 ? "cheapest" : ""}">
+        <td>${escapeHtml(r.city)}${i === 0 ? '<span class="tag">cheapest</span>' : ""}</td>
+        <td>${qualityLabel(r.quality)}</td>
+        <td class="num"><strong>${fmt(r.sell_price_min)}</strong></td>
+        <td class="num">${i === 0 ? "&mdash;" : "+" + fmt(r.sell_price_min - best.sell_price_min)}</td>
+        <td class="${isFresh(r.sell_price_min_date) ? "age-fresh" : "age-stale"}">${timeAgo(r.sell_price_min_date)}</td>
+      </tr>`).join("");
+
+    tables.push(`
+      <section class="panel">
+        <div class="panel-head"><h2 class="eyebrow">${escapeHtml(name)}</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>City</th><th>Quality</th><th class="num">Price</th><th class="num">vs. cheapest</th><th>Last updated</th></tr>
+            </thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        </div>
+      </section>`);
+  });
+
+  document.getElementById("resultsWrap").innerHTML = `
+    <section class="panel">
+      <div class="panel-head"><h2 class="eyebrow">Cheapest right now</h2></div>
+      <div class="best-grid">${bestCards.join("")}</div>
+    </section>
+    ${tables.join("")}`;
+}
+
+/* ---------- Helpers ---------- */
+
+function qualityLabel(q){ return QUALITY_LABELS[q] || ("Q" + q); }
+
+// The API returns naive UTC timestamps; tag them as UTC so the browser
+// doesn't read them as local time and report a wildly wrong age.
+function ageMinutes(dateStr){
+  if(!dateStr) return null;
+  const t = Date.parse(dateStr.endsWith("Z") ? dateStr : dateStr + "Z");
+  if(isNaN(t)) return null;
+  return Math.max(0, (Date.now() - t) / 60000);
+}
+
+function isFresh(dateStr){
+  const m = ageMinutes(dateStr);
+  return m !== null && m <= 60;
+}
+
+function timeAgo(dateStr){
+  const mins = ageMinutes(dateStr);
+  if(mins === null) return "unknown";
+  if(mins < 1) return "just now";
+  if(mins < 60) return Math.round(mins) + " min ago";
+  const hours = mins / 60;
+  if(hours < 24) return Math.round(hours) + "h ago";
+  return Math.round(hours / 24) + "d ago";
+}
+
+function fmt(n){ return Math.round(n).toLocaleString("en-US"); }
+
+function escapeHtml(s){
+  const div = document.createElement("div");
+  div.textContent = s;
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AO Toolkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%8D%81</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+  .recipe-note{
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: var(--s-3) var(--s-4);
+    font-size: 12.5px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .recipe-note b{ color: var(--text); }
+  .profit-pos{ color: var(--green); font-weight: 600; }
+  .profit-neg{ color: var(--red); }
+  tbody tr.best-row td{ background: var(--green-bg); }
+</style>
+</head>
+<body>
+<div id="nav-root"></div>
+
+<main class="container">
+  <header class="page-head">
+    <div>
+      <h1 class="page-title">Refining Calculator</h1>
+      <p class="page-sub">Cost and net profit of turning raw resources into refined ones</p>
+    </div>
+  </header>
+
+  <div class="tool-layout">
+    <aside class="tool-controls">
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="step-num">1</span>
+          <h2 class="eyebrow">Refining settings</h2>
+        </div>
+        <div class="field">
+          <label for="resourceSelect">Resource type</label>
+          <select id="resourceSelect">
+            <option value="WOOD|PLANKS">Wood &rarr; Planks</option>
+            <option value="ORE|METALBAR">Ore &rarr; Metal Bar</option>
+            <option value="FIBER|CLOTH">Fiber &rarr; Cloth</option>
+            <option value="HIDE|LEATHER">Hide &rarr; Leather</option>
+            <option value="ROCK|STONEBLOCK">Rock &rarr; Stone Block</option>
+          </select>
+        </div>
+        <div class="field-grid" style="margin-top:var(--s-3);">
+          <div class="field">
+            <label for="tierSelect">Tier</label>
+            <select id="tierSelect">
+              <option value="2">T2</option><option value="3">T3</option>
+              <option value="4">T4</option><option value="5">T5</option>
+              <option value="6">T6</option><option value="7">T7</option>
+              <option value="8">T8</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qty">Batch size</label>
+            <input type="number" id="qty" value="100" min="1" max="100000" step="1">
+          </div>
+          <div class="field">
+            <label for="returnRate">Return rate (%)</label>
+            <input type="number" id="returnRate" value="0" min="0" max="60" step="0.5">
+          </div>
+          <div class="field">
+            <label for="facilityFee">Station fee (%)</label>
+            <input type="number" id="facilityFee" value="0" min="0" max="20" step="0.5">
+          </div>
+        </div>
+        <div class="recipe-note" id="recipeNote" style="margin-top:var(--s-4);"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="step-num">2</span>
+          <h2 class="eyebrow">Tax settings</h2>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="sellTax">Sell tax (%)</label>
+            <input type="number" id="sellTax" value="8" min="0" max="20" step="0.5">
+          </div>
+          <div class="field">
+            <label for="setupFee">Setup fee (%)</label>
+            <input type="number" id="setupFee" value="2.5" min="0" max="10" step="0.5">
+          </div>
+        </div>
+        <div class="field" style="margin-top:var(--s-4);">
+          <span class="label">Quick preset</span>
+          <div class="segmented" id="taxPresets">
+            <button type="button" data-tax="8" data-setup="2.5">No premium</button>
+            <button type="button" data-tax="4" data-setup="1.5">Premium</button>
+            <button type="button" data-tax="4" data-setup="0">Premium + discount</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="action-bar">
+        <button class="btn btn--primary" id="fetchBtn" type="button">Fetch prices &amp; calculate profit</button>
+      </div>
+      <div class="status" id="statusMsg" aria-live="polite" aria-atomic="true"></div>
+
+    </aside>
+
+    <div class="tool-results">
+      <section class="panel">
+        <div class="panel-head"><h2 class="eyebrow">Profit by city</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>City</th><th class="num">Material cost</th><th class="num">Sell revenue</th><th class="num">Net profit</th><th class="num">Margin</th></tr></thead>
+            <tbody id="resultsBody"><tr><td colspan="5"><div class="empty"><strong>No data yet</strong><span>Set your options, then fetch prices.</span></div></td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    Prices are fetched from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a> API (europe.albion-online-data.com). Quantities are derived from the game's own item data (ao-bin-dumps). Not affiliated with Albion Online or Sandbox Interactive.
+  </footer>
+</main>
+
+<script src="/assets/ui.js"></script>
+<script>
+const CITIES = ["Caerleon","Bridgewatch","Lymhurst","Martlock","Thetford","Fort Sterling","Brecilien"];
+
+// Derived directly from ao-bin-dumps items.json (simpleitem -> craftingrequirements), standard (non-faction-token) recipe.
+const RECIPE_BY_TIER = {
+  2: {raw: 1, catalyst: 0, focus: 18},
+  3: {raw: 2, catalyst: 1, focus: 31},
+  4: {raw: 2, catalyst: 1, focus: 54},
+  5: {raw: 3, catalyst: 1, focus: 94},
+  6: {raw: 4, catalyst: 1, focus: 164},
+  7: {raw: 5, catalyst: 1, focus: 287},
+  8: {raw: 5, catalyst: 1, focus: 503},
+};
+
+const resourceSelect = document.getElementById('resourceSelect');
+const tierSelect = document.getElementById('tierSelect');
+const qtyInput = document.getElementById('qty');
+const returnRateInput = document.getElementById('returnRate');
+const facilityFeeInput = document.getElementById('facilityFee');
+const sellTaxInput = document.getElementById('sellTax');
+const setupFeeInput = document.getElementById('setupFee');
+const recipeNote = document.getElementById('recipeNote');
+const statusEl = document.getElementById('statusMsg');
+const resultsBody = document.getElementById('resultsBody');
+const fetchBtn = document.getElementById('fetchBtn');
+let resultsAreLive = false;
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtNum(n){ return Math.round(n).toLocaleString('en-US'); }
+
+function getRecipe(){
+  const tier = parseInt(tierSelect.value, 10);
+  return {tier, ...RECIPE_BY_TIER[tier]};
+}
+
+function updateRecipeNote(){
+  const [rawKind, refinedKind] = resourceSelect.value.split('|');
+  const r = getRecipe();
+  const catalystStr = r.catalyst > 0
+    ? ` + ${r.catalyst}x T${r.tier - 1}_${refinedKind} (catalyst)`
+    : ' (no catalyst needed, first tier)';
+  recipeNote.innerHTML = `<b>T${r.tier} ${escapeHtml(refinedKind)}</b> recipe: ${r.raw}x T${r.tier}_${escapeHtml(rawKind)}${catalystStr} per unit, ${r.focus} focus points.`;
+}
+
+resourceSelect.addEventListener('change', updateRecipeNote);
+tierSelect.addEventListener('change', updateRecipeNote);
+updateRecipeNote();
+
+document.getElementById('taxPresets').addEventListener('click', (e) => {
+  const chip = e.target.closest('button[data-tax]');
+  if(!chip) return;
+  sellTaxInput.value = chip.dataset.tax;
+  setupFeeInput.value = chip.dataset.setup;
+  document.querySelectorAll('#taxPresets button').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+});
+
+async function fetchPrices(itemIds){
+  const url = korvyApiBase() + itemIds.join(',') + '.json?locations=' + CITIES.join(',');
+  const res = await fetch(url);
+  if(!res.ok) throw new Error(`API error: ${res.status}`);
+  return res.json();
+}
+
+function bestBuyPriceByCity(rows, itemId){
+  const byCity = {};
+  CITIES.forEach(c => byCity[c] = null);
+  rows.filter(r => r.item_id === itemId).forEach(r => {
+    if(r.sell_price_min > 0){
+      if(byCity[r.city] === null || r.sell_price_min < byCity[r.city]){
+        byCity[r.city] = r.sell_price_min;
+      }
+    }
+  });
+  return byCity;
+}
+
+fetchBtn.addEventListener('click', async () => {
+  const [rawKind, refinedKind] = resourceSelect.value.split('|');
+  const recipe = getRecipe();
+  const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+  const returnRate = Math.min(60, Math.max(0, parseFloat(returnRateInput.value) || 0)) / 100;
+  const facilityFeePct = Math.max(0, parseFloat(facilityFeeInput.value) || 0) / 100;
+  const sellTaxPct = (parseFloat(sellTaxInput.value) || 0) / 100;
+  const setupFeePct = (parseFloat(setupFeeInput.value) || 0) / 100;
+
+  const rawId = `T${recipe.tier}_${rawKind}`;
+  const refinedId = `T${recipe.tier}_${refinedKind}`;
+  const catalystId = recipe.catalyst > 0 ? `T${recipe.tier - 1}_${refinedKind}` : null;
+
+  const allIds = [rawId, refinedId];
+  if(catalystId) allIds.push(catalystId);
+
+  statusEl.className = 'status';
+  statusEl.textContent = 'Fetching prices…';
+  korvySetBusy(fetchBtn, true, "Fetching...");
+
+  const fetchedForServer = korvyGetServer();
+
+  try{
+    const rows = await fetchPrices(allIds);
+    if(korvyGetServer() !== fetchedForServer){
+      // server changed mid-flight — stale response, don't render
+      resultsBody.innerHTML = `<tr><td colspan="5">${korvyServerChangedNotice()}</td></tr>`;
+      resultsAreLive = false;
+      statusEl.className = 'status';
+      statusEl.textContent = '';
+      return;
+    }
+    const rawPriceByCity = bestBuyPriceByCity(rows, rawId);
+    const refinedPriceByCity = bestBuyPriceByCity(rows, refinedId);
+    const catalystPriceByCity = catalystId ? bestBuyPriceByCity(rows, catalystId) : null;
+
+    const cityRows = CITIES.map(city => {
+      const rawPrice = rawPriceByCity[city];
+      const refinedSellPrice = refinedPriceByCity[city];
+      const catalystPrice = catalystId ? catalystPriceByCity[city] : 0;
+
+      if(rawPrice === null || refinedSellPrice === null || (catalystId && catalystPrice === null)){
+        return {city, missing: true};
+      }
+
+      const effRaw = rawPrice * (1 - returnRate);
+      const effCatalyst = catalystPrice * (1 - returnRate);
+
+      const rawCost = recipe.raw * effRaw * qty;
+      const catalystCost = recipe.catalyst * effCatalyst * qty;
+      const totalCost = (rawCost + catalystCost) * (1 + facilityFeePct);
+
+      const grossRevenue = refinedSellPrice * qty;
+      const netRevenue = grossRevenue * (1 - sellTaxPct - setupFeePct);
+
+      const profit = netRevenue - totalCost;
+
+      return {city, rawCost, catalystCost, netRevenue, profit, missing: false};
+    });
+
+    resultsBody.innerHTML = '';
+    let bestCity = null, bestProfit = -Infinity;
+    cityRows.forEach(r => {
+      if(!r.missing && r.profit > bestProfit){ bestProfit = r.profit; bestCity = r.city; }
+    });
+
+    let anyValid = false;
+    cityRows.forEach(r => {
+      if(r.missing){
+        resultsBody.innerHTML += `<tr><td class="city-name">${escapeHtml(r.city)}</td><td colspan="4" class="empty" style="padding:9px 10px;">Missing price data</td></tr>`;
+        return;
+      }
+      anyValid = true;
+      const cls = r.profit >= 0 ? 'profit-pos' : 'profit-neg';
+      const rowCls = r.city === bestCity ? 'best-row' : '';
+      resultsBody.innerHTML += `<tr class="${rowCls}">
+        <td class="city-name">${escapeHtml(r.city)} ${r.city === bestCity ? '<span class="pill win">Most profitable</span>' : ''}</td>
+        <td class="num">${fmtNum(r.rawCost)}</td>
+        <td class="num">${fmtNum(r.catalystCost)}</td>
+        <td class="num">${fmtNum(r.netRevenue)}</td>
+        <td class="num ${cls}">${r.profit >= 0 ? '+' : ''}${fmtNum(r.profit)}</td>
+      </tr>`;
+    });
+
+    resultsAreLive = anyValid;
+    if(!anyValid){
+      resultsBody.innerHTML = '<tr><td colspan="5" class="empty">No complete price data found in any city.</td></tr>';
+      statusEl.className = 'status err';
+      statusEl.textContent = 'No price data found.';
+    } else {
+      statusEl.className = 'status ok';
+      statusEl.textContent = `Results ready for ${cityRows.filter(r=>!r.missing).length} cities.`;
+    }
+  }catch(err){
+    resultsAreLive = false;
+    statusEl.className = 'status err';
+    statusEl.textContent = err.message || 'Failed to fetch prices.';
+    resultsBody.innerHTML = '<tr><td colspan="5" class="empty">An error occurred.</td></tr>';
+  }finally{
+    korvySetBusy(fetchBtn, false);
+  }
+});
+
+document.addEventListener("korvy:serverchange", () => {
+  if(resultsAreLive){
+    resultsBody.innerHTML = `<tr><td colspan="5">${korvyServerChangedNotice()}</td></tr>`;
+    resultsAreLive = false;
+    statusEl.className = 'status';
+    statusEl.textContent = '';
+  }
+});
+</script>
+
+</body>
+</html>

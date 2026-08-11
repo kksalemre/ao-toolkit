@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AO Toolkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%8D%81</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://render.albiononline.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/ui.css">
+<style>
+  /* Page-specific: one row per equipment slot, label + picker side by side. */
+  .slot-row{
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: var(--s-4);
+    align-items: start;
+    padding: var(--s-4) 0;
+    border-top: 1px solid var(--border);
+  }
+  .slot-row:first-child{ border-top: none; padding-top: 0; }
+  .slot-name{ font-size: 13.5px; font-weight: 600; padding-top: 7px; }
+  .slot-picker{ min-width: 0; }
+  .slot-picker .row{ display: flex; gap: var(--s-3); flex-wrap: wrap; align-items: flex-end; }
+  .slot-picker .field{ max-width: 150px; }
+  .slot-chosen{
+    margin-top: var(--s-3);
+    font-size: 12.5px;
+    color: var(--text-mute);
+    /* flex so the item icon lines up with the label, name and Unselect button */
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .slot-chosen .name{ color: var(--text); font-weight: 600; }
+  .slot-chosen .item-sub{ font-family: var(--font-mono); font-size: 11px; }
+  .cat-chip-row{ margin-top: var(--s-3); }
+  @media (max-width: 700px){
+    .slot-row{ grid-template-columns: 1fr; gap: var(--s-2); }
+    .slot-name{ padding-top: 0; }
+  }
+
+  /* Expandable per-city breakdown inside the results table */
+  tr.city-row{ cursor: pointer; }
+  tr.city-row td:first-child{ color: var(--text); font-weight: 600; }
+  tr.city-row .chev{
+    display:inline-block; color: var(--text-mute); font-size: 10px;
+    margin-right: 9px; transition: transform .15s ease;
+  }
+  tr.city-row.open .chev{ transform: rotate(90deg); color: var(--text); }
+  tr.city-row .hint{ font-size: 10.5px; color: var(--text-mute); font-weight: 400; margin-left: 8px; }
+  tr.city-detail{ display: none; }
+  tr.city-detail.open{ display: table-row; }
+  tr.city-detail > td{ background: var(--bg); padding: 0; }
+  .city-detail-inner{ padding: var(--s-3) var(--s-4) var(--s-4) var(--s-8); }
+  .city-detail-inner table{ font-size: 12.5px; }
+  .city-detail-inner thead th{ position: static; background: transparent; }
+  .avail-yes{ color: var(--green); }
+  .avail-no{ color: var(--red); }
+  .item-name{ font-weight: 600; color: var(--text); }
+  .item-sub{ font-size: 11px; color: var(--text-mute); }
+  tbody tr.best-row td{ background: var(--green-bg); }
+  .unselect-btn{
+    background: none; border: 1px solid var(--border-strong); color: var(--text-mute);
+    border-radius: var(--r-sm); padding: 2px 8px; font-size: 11.5px; cursor: pointer;
+    font-family: inherit;
+  }
+  .unselect-btn:hover{ border-color: var(--text-faint); color: var(--text); }
+</style>
+</head>
+<body>
+<div id="nav-root"></div>
+
+<main class="container">
+  <header class="page-head">
+    <div>
+      <h1 class="page-title">Build Price Calculator</h1>
+      <p class="page-sub">Pick your gear and find the cheapest city for the full set</p>
+    </div>
+  </header>
+
+  <div class="tool-layout tool-layout--stacked">
+    <aside class="tool-controls">
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="step-num">1</span>
+          <h2 class="eyebrow">Select gear</h2>
+        </div>
+        <div class="field-grid" style="max-width:560px; margin-bottom:var(--s-5);">
+          <div class="field">
+            <label for="bulkTier">Tier for whole set</label>
+            <select id="bulkTier">
+              <option value="4">T4</option><option value="5">T5</option>
+              <option value="6">T6</option><option value="7">T7</option>
+              <option value="8" selected>T8</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bulkEnchant">Enchant for whole set</label>
+            <select id="bulkEnchant">
+              <option value="0" selected>.0 (base)</option>
+              <option value="1">.1</option><option value="2">.2</option>
+              <option value="3">.3</option><option value="4">.4</option>
+            </select>
+          </div>
+          <div class="field">
+            <span class="label">&nbsp;</span>
+            <button class="btn btn--secondary" id="bulkApplyBtn" type="button">Apply to selected</button>
+          </div>
+        </div>
+        <div id="slotRows"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="step-num">2</span>
+          <h2 class="eyebrow">Price settings</h2>
+        </div>
+        <div class="field" style="max-width:220px;">
+          <label for="buildQuality">Quality</label>
+          <select id="buildQuality">
+            <option value="1" selected>Normal</option>
+            <option value="2">Good</option>
+            <option value="3">Outstanding</option>
+            <option value="4">Excellent</option>
+            <option value="5">Masterpiece</option>
+          </select>
+        </div>
+        <div class="field" style="margin-top:var(--s-4);">
+          <span class="label">Cities to scan</span>
+          <div class="toggle-group" id="cityToggles"></div>
+        </div>
+        <div class="action-bar" style="margin-top:var(--s-5);">
+          <button class="btn btn--primary" id="fetchBtn" type="button">Fetch prices &amp; find cheapest city</button>
+        </div>
+        <div class="status" id="statusMsg" style="margin-top:var(--s-3);" aria-live="polite" aria-atomic="true"></div>
+      </section>
+
+    </aside>
+
+    <div class="tool-results" id="resultsWrap"></div>
+  </div>
+
+  <footer class="site-footer">
+    Prices are fetched live from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a> API (europe.albion-online-data.com). Not affiliated with Albion Online or Sandbox Interactive.
+  </footer>
+</main>
+
+<script src="/assets/ui.js"></script>
+<script src="/assets/item-db.js"></script>
+<script>
+const CITIES = ["Caerleon","Bridgewatch","Lymhurst","Martlock","Thetford","Fort Sterling","Brecilien"];
+const QUALITY_LABELS = {1:"Normal",2:"Good",3:"Outstanding",4:"Excellent",5:"Masterpiece"};
+
+// ITEM_DB is loaded from /assets/item-db.js (see <script src> above)
+
+const DEFAULT_SLOTS = [
+  {slot:"Weapon"},
+  {slot:"Off-hand"},
+  {slot:"Head"},
+  {slot:"Armor"},
+  {slot:"Shoes"},
+  {slot:"Cape"},
+  {slot:"Food"},
+  {slot:"Potion"},
+  {slot:"Mount"}
+];
+let slotState = [];
+let selectedCities = new Set(CITIES);
+let lastResults = null;
+let resultsAreLive = false;
+
+function norm(s){
+  return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+// Slot -> allowed item-id category token(s), so each slot's search only shows relevant gear.
+// Categories are inferred from the item id's tokens (e.g. "T4_ARMOR_PLATE_SET1" -> ARMOR).
+const SLOT_CATEGORY_MAP = {
+  "Weapon": ["WEAPON"],
+  "Off-hand": ["OFF"],
+  "Cape": ["CAPE"],
+  "Head": ["HEAD"],
+  "Armor": ["ARMOR"],
+  "Shoes": ["SHOES"],
+  "Food": ["FOOD"],
+  "Potion": ["POTION"],
+  "Mount": ["MOUNT"],
+};
+
+function itemCategoryToken(id){
+  const parts = id.replace(/^T\d+_/, "").split("_");
+  if(parts.includes("ARTEFACT")) return "ARTEFACT"; // raw artifact drop, not a wearable item
+  if(parts[parts.length - 1] === "BP") return "BLUEPRINT"; // crest/blueprint crafting material, not the wearable item
+  if(parts.includes("TOOL")) return "TOOL"; // gathering tools, not combat weapons
+  if(parts.includes("HEAD")) return "HEAD";
+  if(parts.includes("ARMOR")) return "ARMOR";
+  if(parts.includes("SHOES")) return "SHOES";
+  if(parts.includes("BAG")) return "BAG";
+  if(parts.some(t => t.startsWith("CAPE"))) return "CAPE";
+  if(parts.includes("OFF")) return "OFF";
+  if(parts.includes("MAIN") || parts.includes("2H")) return "WEAPON";
+  if(parts.includes("MEAL")) return "FOOD";
+  if(parts.includes("POTION")) return "POTION";
+  if(parts.includes("MOUNT")) return "MOUNT";
+  return "OTHER";
+}
+
+// Weapon slot: instead of free-text search, group every weapon by its real
+// in-game weapon family so picking one is a couple of clicks, not typing.
+// Family membership pulled directly from the game's own item data
+// (@shopcategory/@shopsubcategory1 in ao-bin-dumps' items.json), not guessed
+// from item names — e.g. Bloodletter/Deathgivers (RAPIER/DUALSICKLE) are
+// really Daggers, Infernal Scythe (SCYTHE) and Halberd are really Axes, and
+// Soulscythe/Staff of Balance/Black Monk Stave are really Quarterstaffs,
+// even though their names suggest otherwise.
+const WEAPON_FAMILIES = [
+  { key: "SWORD", label: "Sword", tokens: ["SWORD", "DUALSWORD", "CLAYMORE", "CLAYMORE_AVALON", "SCIMITAR", "DUALSCIMITAR", "CLEAVER"] },
+  { key: "AXE", label: "Axe", tokens: ["AXE", "AXE_AVALON", "DUALAXE", "HALBERD", "SCYTHE"] },
+  { key: "MACE", label: "Mace", tokens: ["MACE", "ROCKMACE", "DUALMACE_AVALON", "FLAIL"] },
+  { key: "HAMMER", label: "Hammer", tokens: ["HAMMER", "HAMMER_AVALON", "DUALHAMMER", "POLEHAMMER", "RAM"] },
+  { key: "DAGGER", label: "Dagger", tokens: ["DAGGER", "DAGGERPAIR", "DAGGER_KATAR_AVALON", "CLAWPAIR", "DUALSICKLE", "IRONGAUNTLETS", "RAPIER"] },
+  { key: "SPEAR", label: "Spear", tokens: ["SPEAR", "SPEAR_LANCE_AVALON", "HARPOON", "TRIDENT", "GLAIVE"] },
+  { key: "KNUCKLES", label: "Knuckles", tokens: ["KNUCKLES", "KNUCKLES_AVALON", "KNUCKLES_SET1", "KNUCKLES_SET2", "KNUCKLES_SET3"] },
+  { key: "QUARTER", label: "Quarterstaff", tokens: ["QUARTERSTAFF", "QUARTERSTAFF_AVALON", "IRONCLADEDSTAFF", "DOUBLEBLADEDSTAFF", "ROCKSTAFF", "COMBATSTAFF", "TWINSCYTHE"] },
+  { key: "BOW", label: "Bow", tokens: ["BOW", "BOW_AVALON", "WARBOW", "LONGBOW"] },
+  { key: "CROSSBOW", label: "Crossbow", tokens: ["CROSSBOW", "1HCROSSBOW", "CROSSBOWLARGE", "CROSSBOW_CANNON_AVALON", "REPEATINGCROSSBOW", "DUALCROSSBOW"] },
+  { key: "FIRE", label: "Pyro", tokens: ["FIRESTAFF", "FIRE_RINGPAIR_AVALON", "INFERNOSTAFF"] },
+  { key: "FROST", label: "Frost", tokens: ["FROSTSTAFF", "FROSTSTAFF_AVALON", "GLACIALSTAFF", "ICEGAUNTLETS", "ICECRYSTAL"] },
+  { key: "ARCANE", label: "Arcane", tokens: ["ARCANESTAFF", "ARCANE_RINGPAIR_AVALON", "ENIGMATICORB", "ENIGMATICSTAFF"] },
+  { key: "HOLY", label: "Priest", tokens: ["HOLYSTAFF", "HOLYSTAFF_AVALON", "DIVINESTAFF"] },
+  { key: "NATURE", label: "Nature", tokens: ["NATURESTAFF", "NATURESTAFF_AVALON", "WILDSTAFF"] },
+  { key: "CURSED", label: "Warlock", tokens: ["CURSEDSTAFF", "CURSEDSTAFF_AVALON", "DEMONICSTAFF", "SKULLORB"] },
+];
+
+// Head/Armor/Shoes: group by armor material instead of free-text search.
+const ARMOR_MATERIALS = [
+  { key: "PLATE", label: "Plate" },
+  { key: "LEATHER", label: "Leather" },
+  { key: "CLOTH", label: "Cloth" },
+  { key: "GATHERER", label: "Gatherer" },
+];
+
+// Slots that use the category-button picker instead of a search box.
+const CATEGORIZED_SLOTS = {
+  "Weapon": WEAPON_FAMILIES,
+  "Head": ARMOR_MATERIALS,
+  "Armor": ARMOR_MATERIALS,
+  "Shoes": ARMOR_MATERIALS,
+};
+
+function weaponFamilyToken(id){
+  const parts = id.replace(/^T\d+_/, "").split("_").filter(p => p !== "MAIN" && p !== "2H");
+  const factions = ["UNDEAD", "MORGANA", "KEEPER", "HELL"];
+  if(parts.length && factions.includes(parts[parts.length - 1])) parts.pop();
+  return parts.join("_");
+}
+
+function armorMaterialToken(id){
+  const parts = id.replace(/^T\d+_/, "").split("_");
+  const slotIdx = parts.findIndex(p => p === "HEAD" || p === "ARMOR" || p === "SHOES");
+  return slotIdx >= 0 ? parts[slotIdx + 1] : null;
+}
+
+function itemsInCategory(slot, categoryKey, tier){
+  let results;
+  if(slot === "Weapon"){
+    const family = WEAPON_FAMILIES.find(f => f.key === categoryKey);
+    results = ITEM_DB.filter(i => itemCategoryToken(i.id) === "WEAPON" && family.tokens.includes(weaponFamilyToken(i.id)));
+  } else {
+    results = ITEM_DB.filter(i => itemCategoryToken(i.id) === slot.toUpperCase() && armorMaterialToken(i.id) === categoryKey);
+  }
+  if(tier) results = results.filter(i => String(i.tier) === tier);
+  return results;
+}
+
+function searchItemsFor(query, tier, slot){
+  const nq = norm(query);
+  let results = ITEM_DB;
+  const allowedCats = SLOT_CATEGORY_MAP[slot];
+  if(allowedCats){
+    results = results.filter(i => allowedCats.includes(itemCategoryToken(i.id)));
+  }
+  if(tier) results = results.filter(i => String(i.tier) === tier);
+  if(nq){
+    results = results.filter(i => norm(i.en).includes(nq) || i.id.toLowerCase().includes(query.trim().toLowerCase()));
+  } else if(!tier){
+    return [];
+  }
+  return results.slice(0, 20);
+}
+
+function buildItemId(baseId, enchant){
+  enchant = parseInt(enchant) || 0;
+  return enchant > 0 ? `${baseId}@${enchant}` : baseId;
+}
+
+function renderSlotRows(){
+  slotState = DEFAULT_SLOTS.map(it => ({
+    slot: it.slot,
+    qty: 1,
+    chosen: null,
+    enchant: 0
+  }));
+
+  const el = document.getElementById("slotRows");
+  el.innerHTML = slotState.map((s, idx) => {
+    const categories = CATEGORIZED_SLOTS[s.slot];
+    const searchField = categories
+      ? ""
+      : `<div class="field" style="min-width:200px;">
+           <label for="slot-search-${idx}">Search item</label>
+           <input type="text" id="slot-search-${idx}" class="slot-search" placeholder="e.g. knight armor">
+         </div>`;
+    const catChipRow = categories
+      ? `<div class="cat-chip-row chip-row">${categories.map(c => `<button type="button" class="option cat-chip" data-cat="${c.key}">${escapeHtml(c.label)}</button>`).join("")}</div>`
+      : "";
+    return `
+      <div class="slot-row" data-row="${idx}">
+        <div class="slot-label">
+          <div class="slot-name">${escapeHtml(s.slot)}</div>
+        </div>
+        <div class="slot-picker">
+          <div class="row">
+            ${searchField}
+            <div class="field" style="max-width:110px;">
+              <label for="slot-tier-${idx}">Tier</label>
+              <select id="slot-tier-${idx}" class="slot-tier">
+                <option value="">All</option>
+                <option value="1">T1</option><option value="2">T2</option><option value="3">T3</option>
+                <option value="4">T4</option><option value="5">T5</option><option value="6">T6</option>
+                <option value="7">T7</option><option value="8">T8</option>
+              </select>
+            </div>
+            <div class="field" style="max-width:100px;">
+              <label for="slot-ench-${idx}">Enchantment</label>
+              <select id="slot-ench-${idx}" class="slot-enchant">
+                <option value="0">.0</option><option value="1">.1</option><option value="2">.2</option>
+                <option value="3">.3</option><option value="4">.4</option>
+              </select>
+            </div>
+          </div>
+          ${catChipRow}
+          <div class="slot-results chip-row"></div>
+          <div class="slot-chosen"><span class="none">No item selected yet.</span></div>
+        </div>
+      </div>`;
+  }).join("");
+
+  el.querySelectorAll(".slot-row[data-row]").forEach(row => {
+    const idx = parseInt(row.dataset.row);
+    const tierSelect = row.querySelector(".slot-tier");
+    const enchantSelect = row.querySelector(".slot-enchant");
+    const categories = CATEGORIZED_SLOTS[slotState[idx].slot];
+
+    if(categories){
+      row.querySelectorAll(".cat-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          const key = chip.dataset.cat;
+          const nextCat = row.dataset.activeCat === key ? "" : key;
+          row.dataset.activeCat = nextCat;
+          row.querySelectorAll(".cat-chip").forEach(c => c.classList.toggle("active", c.dataset.cat === nextCat));
+          renderCategoryResults(idx, row, nextCat, tierSelect.value);
+        });
+      });
+      tierSelect.addEventListener("change", () => renderCategoryResults(idx, row, row.dataset.activeCat, tierSelect.value));
+    } else {
+      const searchInput = row.querySelector(".slot-search");
+      const renderResults = () => renderSlotResults(idx, row, searchInput.value, tierSelect.value);
+      searchInput.addEventListener("input", renderResults);
+      tierSelect.addEventListener("change", renderResults);
+    }
+
+    enchantSelect.addEventListener("change", () => {
+      slotState[idx].enchant = parseInt(enchantSelect.value) || 0;
+    });
+  });
+
+  renderResultsWrapEmpty();
+}
+
+function renderCategoryResults(idx, row, categoryKey, tier){
+  const resultsEl = row.querySelector(".slot-results");
+  if(!categoryKey){
+    resultsEl.innerHTML = "";
+    return;
+  }
+  const results = itemsInCategory(slotState[idx].slot, categoryKey, tier);
+  if(results.length === 0){
+    resultsEl.innerHTML = '<span class="item-sub">No results.</span>';
+    return;
+  }
+  resultsEl.innerHTML = "";
+  results.forEach(baseItem => {
+    const isSel = slotState[idx].chosen && slotState[idx].chosen.id === baseItem.id;
+    const btn = korvyIconButton(
+      korvyItemIconHtml(baseItem.id) + escapeHtml(`${baseItem.en} (T${baseItem.tier})`),
+      "option" + (isSel ? " active" : ""),
+      isSel ? `Remove ${escapeHtml(baseItem.en)}` : `Select ${escapeHtml(baseItem.en)}`,
+      () => {
+        slotState[idx].chosen = isSel ? null : { id: baseItem.id, en: baseItem.en, tier: baseItem.tier };
+        renderChosen(idx, row);
+        renderCategoryResults(idx, row, categoryKey, tier);
+      }
+    );
+    resultsEl.appendChild(btn);
+  });
+}
+
+function renderSlotResults(idx, row, query, tier){
+  const resultsEl = row.querySelector(".slot-results");
+  const results = searchItemsFor(query, tier, slotState[idx].slot);
+  if(results.length === 0){
+    resultsEl.innerHTML = query || tier ? '<span class="item-sub">No results.</span>' : "";
+    return;
+  }
+  resultsEl.innerHTML = "";
+  results.forEach(baseItem => {
+    const isSel = slotState[idx].chosen && slotState[idx].chosen.id === baseItem.id;
+    const btn = korvyIconButton(
+      korvyItemIconHtml(baseItem.id) + escapeHtml(`${baseItem.en} (T${baseItem.tier})`),
+      "option" + (isSel ? " active" : ""),
+      isSel ? `Remove ${escapeHtml(baseItem.en)}` : `Select ${escapeHtml(baseItem.en)}`,
+      () => {
+        slotState[idx].chosen = isSel ? null : { id: baseItem.id, en: baseItem.en, tier: baseItem.tier };
+        renderChosen(idx, row);
+        renderSlotResults(idx, row, query, tier);
+      }
+    );
+    resultsEl.appendChild(btn);
+  });
+}
+
+function renderChosen(idx, row){
+  const chosenEl = row.querySelector(".slot-chosen");
+  const s = slotState[idx];
+  if(!s.chosen){
+    chosenEl.innerHTML = '<span class="none">No item selected yet.</span>';
+    return;
+  }
+  const enchantSuffix = s.enchant > 0 ? "." + s.enchant : "";
+  chosenEl.innerHTML = `Selected: ${korvyItemIconHtml(buildItemId(s.chosen.id, s.enchant))}<span class="name">${escapeHtml(s.chosen.en)}${enchantSuffix}</span> <span class="item-sub">${escapeHtml(s.chosen.id)}</span> <button type="button" class="unselect-btn">Unselect</button>`;
+  chosenEl.querySelector(".unselect-btn").addEventListener("click", () => {
+    const tierSelect = row.querySelector(".slot-tier");
+    s.chosen = null;
+    renderChosen(idx, row);
+    if(CATEGORIZED_SLOTS[s.slot]){
+      renderCategoryResults(idx, row, row.dataset.activeCat, tierSelect.value);
+    } else {
+      const searchInput = row.querySelector(".slot-search");
+      renderSlotResults(idx, row, searchInput.value, tierSelect.value);
+    }
+  });
+}
+
+document.getElementById("bulkApplyBtn").addEventListener("click", () => {
+  const targetTier = document.getElementById("bulkTier").value;
+  const targetEnchant = parseInt(document.getElementById("bulkEnchant").value) || 0;
+  let applied = 0, notFound = 0;
+  document.querySelectorAll(".slot-row[data-row]").forEach(row => {
+    const idx = parseInt(row.dataset.row);
+    const s = slotState[idx];
+    if(!s.chosen) return;
+    const suffix = s.chosen.id.replace(/^T\d+/, "");
+    const newId = "T" + targetTier + suffix;
+    const found = ITEM_DB.find(i => i.id === newId);
+    if(found){
+      s.chosen = { id: found.id, en: found.en, tier: found.tier };
+      applied++;
+    } else {
+      notFound++;
+    }
+    s.enchant = targetEnchant;
+    row.querySelector(".slot-enchant").value = String(targetEnchant);
+    renderChosen(idx, row);
+  });
+  setStatus(`${applied} item(s) updated to T${targetTier}${notFound > 0 ? `, ${notFound} item(s) had no match at this tier (left unchanged)` : ""}. Enchant applied to all selected items.`, notFound > 0 ? "err" : "ok");
+});
+
+function renderCityToggles(){
+  const el = document.getElementById("cityToggles");
+  el.innerHTML = "";
+  CITIES.forEach(city => {
+    const btn = korvyButton(city, "toggle", selectedCities.has(city), () => {
+      if(selectedCities.has(city)) selectedCities.delete(city);
+      else selectedCities.add(city);
+      renderCityToggles();
+    });
+    el.appendChild(btn);
+  });
+}
+
+function setStatus(msg, kind){
+  const el = document.getElementById("statusMsg");
+  el.className = "status" + (kind ? " " + kind : "");
+  el.innerHTML = msg;
+}
+
+function renderResultsWrapEmpty(){
+  document.getElementById("resultsWrap").innerHTML = "";
+}
+
+function collectLineItems(){
+  const map = new Map();
+  slotState.forEach(s => {
+    if(!s.chosen) return;
+    const fullId = buildItemId(s.chosen.id, s.enchant);
+    const en = s.chosen.en + (s.enchant > 0 ? "." + s.enchant : "");
+    if(map.has(fullId)){
+      map.get(fullId).qty += s.qty;
+    } else {
+      map.set(fullId, { id: fullId, en, slot: s.slot, qty: s.qty });
+    }
+  });
+  return Array.from(map.values());
+}
+
+async function fetchAndCompute(){
+  const lineItems = collectLineItems();
+  if(lineItems.length === 0){
+    setStatus("Select an item for at least one slot first.", "err");
+    return;
+  }
+  if(selectedCities.size === 0){
+    setStatus("At least one city must be selected.", "err");
+    return;
+  }
+  const btn = document.getElementById("fetchBtn");
+  korvySetBusy(btn, true, "Fetching...");
+  setStatus('Fetching prices from the Albion Online Data Project API...');
+
+  const quality = document.getElementById("buildQuality").value;
+  const ids = lineItems.map(li => li.id).join(",");
+  const locations = Array.from(selectedCities).join(",");
+  const url = `${korvyApiBase()}${encodeURIComponent(ids)}.json?locations=${encodeURIComponent(locations)}&qualities=${encodeURIComponent(quality)}`;
+  const fetchedForServer = korvyGetServer();
+
+  try{
+    const resp = await fetch(url);
+    if(!resp.ok){
+      throw new Error(`API returned an error (HTTP ${resp.status})`);
+    }
+    const data = await resp.json();
+    if(korvyGetServer() !== fetchedForServer){
+      // server changed mid-flight — stale response, don't render
+      document.getElementById("resultsWrap").innerHTML = korvyServerChangedNotice();
+      resultsAreLive = false;
+      setStatus("");
+      korvySetBusy(btn, false);
+      return;
+    }
+    if(!Array.isArray(data) || data.length === 0){
+      setStatus("No data returned. Market data for the selected items may not have been reported recently.", "err");
+      korvySetBusy(btn, false);
+      return;
+    }
+    computeAndRender(lineItems, data);
+    resultsAreLive = true;
+    setStatus(`${data.length} records fetched. Calculation complete.`, "ok");
+  }catch(err){
+    setStatus("Failed to fetch data: " + err.message + " — check your connection or API access.", "err");
+  }
+  korvySetBusy(btn, false);
+}
+
+document.getElementById("fetchBtn").addEventListener("click", fetchAndCompute);
+
+document.addEventListener("korvy:serverchange", () => {
+  if(resultsAreLive){
+    document.getElementById("resultsWrap").innerHTML = korvyServerChangedNotice();
+    resultsAreLive = false;
+    setStatus("");
+  }
+});
+
+function computeAndRender(lineItems, rows){
+  const priceByItemCity = new Map();
+  rows.forEach(r => {
+    if(!priceByItemCity.has(r.item_id)) priceByItemCity.set(r.item_id, new Map());
+    priceByItemCity.get(r.item_id).set(r.city, r.sell_price_min || 0);
+  });
+
+  const cities = Array.from(selectedCities);
+
+  const cityTotals = cities.map(city => {
+    let total = 0, found = 0;
+    lineItems.forEach(li => {
+      const cityMap = priceByItemCity.get(li.id);
+      const price = cityMap ? (cityMap.get(city) || 0) : 0;
+      if(price > 0){
+        found++;
+        total += price * li.qty;
+      }
+    });
+    return { city, total, found, complete: found === lineItems.length };
+  });
+
+  const perItem = lineItems.map(li => {
+    const cityMap = priceByItemCity.get(li.id);
+    let best = null;
+    if(cityMap){
+      cityMap.forEach((price, city) => {
+        if(price > 0 && (!best || price < best.price)){
+          best = { city, price };
+        }
+      });
+    }
+    return { ...li, best };
+  });
+
+  const mixedTotal = perItem.reduce((sum, li) => sum + (li.best ? li.best.price * li.qty : 0), 0);
+  const mixedComplete = perItem.every(li => li.best);
+
+  const completeCities = cityTotals.filter(c => c.complete).sort((a, b) => a.total - b.total);
+  const incompleteCities = cityTotals.filter(c => !c.complete).sort((a, b) => b.found - a.found);
+
+  let calloutHtml;
+  if(completeCities.length > 0){
+    const best = completeCities[0];
+    calloutHtml = `
+      <div class="callout">
+        <div class="label">Cheapest single city (full set available)</div>
+        <div class="city">${escapeHtml(best.city)}</div>
+        <div class="price">Total cost: <b>${fmt(best.total)}</b> silver (${lineItems.length} items)</div>
+      </div>`;
+  } else {
+    calloutHtml = `
+      <div class="callout warn">
+        <div class="label">No city has the full set available</div>
+        <div class="city">Missing data</div>
+        <div class="price">None of the selected cities has a sell price for every item. Check the mixed-buy table below, or select more cities.</div>
+      </div>`;
+  }
+
+  const cityRowsHtml = [...completeCities, ...incompleteCities].map((c, i) => {
+    const rowId = `city-detail-${i}`;
+    const detailRowsHtml = lineItems.map(li => {
+      const cityMap = priceByItemCity.get(li.id);
+      const price = cityMap ? (cityMap.get(c.city) || 0) : 0;
+      const available = price > 0;
+      return `
+        <tr>
+          <td><div class="item-name">${escapeHtml(li.slot)}</div><div class="item-sub">${escapeHtml(li.en)}</div></td>
+          <td class="num">${li.qty}</td>
+          <td class="num ${available ? 'avail-yes' : 'avail-no'}">${available ? fmt(price) : 'Not available here'}</td>
+          <td class="num ${available ? 'avail-yes' : 'avail-no'}">${available ? fmt(price * li.qty) : '—'}</td>
+        </tr>`;
+    }).join("");
+
+    return `
+    <tr class="city-row ${c.complete && completeCities[0] && c.city === completeCities[0].city ? 'best-row' : ''}" data-target="${rowId}">
+      <td><span class="chev">▶</span>${escapeHtml(c.city)}${i === 0 ? '<span class="hint">(click for details)</span>' : ''}</td>
+      <td class="num">${c.found}/${lineItems.length}</td>
+      <td class="num">${c.found > 0 ? fmt(c.total) : '—'}</td>
+      <td>${c.complete ? '<span class="item-sub" style="color:var(--green)">Complete</span>' : '<span class="item-sub" style="color:var(--red)">Missing</span>'}</td>
+    </tr>
+    <tr class="city-detail" id="${rowId}">
+      <td colspan="4">
+        <div class="city-detail-inner">
+          <table>
+            <thead><tr><th>Slot / Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Subtotal</th></tr></thead>
+            <tbody>${detailRowsHtml}</tbody>
+          </table>
+        </div>
+      </td>
+    </tr>`;
+  }).join("");
+
+  const perItemRowsHtml = perItem.map(li => `
+    <tr>
+      <td><div class="item-name">${escapeHtml(li.slot)}</div><div class="item-sub">${escapeHtml(li.en)}</div></td>
+      <td class="num">${li.qty}</td>
+      <td>${li.best ? escapeHtml(li.best.city) : '<span class="item-sub">No data</span>'}</td>
+      <td class="num">${li.best ? fmt(li.best.price) : '—'}</td>
+      <td class="num">${li.best ? fmt(li.best.price * li.qty) : '—'}</td>
+    </tr>`).join("");
+
+  document.getElementById("resultsWrap").innerHTML = `
+    <div class="panel">
+      <h2>Results</h2>
+      ${calloutHtml}
+      <div class="table-wrap" style="margin-bottom:18px;">
+        <table>
+          <thead>
+            <tr><th>City</th><th class="num">Items available</th><th class="num">Total cost</th><th>Status</th></tr>
+          </thead>
+          <tbody>${cityRowsHtml || '<tr><td colspan="4"><div class="empty">No data.</div></td></tr>'}</tbody>
+        </table>
+      </div>
+      <h2 style="margin-top:22px;">Cheapest city per item (mixed buy)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Slot / Item</th><th class="num">Qty</th><th>Cheapest city</th><th class="num">Unit price</th><th class="num">Subtotal</th></tr>
+          </thead>
+          <tbody>${perItemRowsHtml || '<tr><td colspan="5"><div class="empty">No data.</div></td></tr>'}</tbody>
+          <tfoot>
+            <tr><td colspan="4" class="num" style="font-weight:600;">${mixedComplete ? 'Mixed-buy total (buying each item from its cheapest city)' : 'Mixed-buy total (some items missing data)'}</td><td class="num" style="font-weight:600;">${fmt(mixedTotal)}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>`;
+
+  document.querySelectorAll("#resultsWrap tr.city-row").forEach(row => {
+    row.addEventListener("click", () => {
+      const detail = document.getElementById(row.dataset.target);
+      const willOpen = !detail.classList.contains("open");
+      row.classList.toggle("open", willOpen);
+      detail.classList.toggle("open", willOpen);
+    });
+  });
+}
+
+function fmt(n){
+  return Math.round(n).toLocaleString('en-US');
+}
+function escapeHtml(s){
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+renderSlotRows();
+renderCityToggles();
+</script>
+</body>
+</html>
