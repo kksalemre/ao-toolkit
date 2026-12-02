@@ -15,5 +15,6 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Dependency dirs, in case a future build tool is introduced.
+# Dependency & build dirs
 node_modules/
+dist/
