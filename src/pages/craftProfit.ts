@@ -40,11 +40,12 @@ import {
   freshnessHtml,
   helpTipHtml,
   itemIconHtml,
-  pillBarHtml,
   setBusy,
   skeletonHtml,
+  starIconSvg,
   verdictHtml,
 } from '../ui/components';
+import { mountItemPicker } from '../ui/itemPicker';
 
 const CRAFT_EXAMPLES = [
   { id: 'T6_MAIN_RAPIER_MORGANA', enchant: 1, label: 'T6.1 Bloodletter' },
@@ -63,7 +64,6 @@ export function mountCraftProfit(container: HTMLElement): () => void {
 
   const initFees = getMarketFees(prefs.premium, 'order');
   const initRrr = calcReturnRate({ mode: 'craft', bonusCity: true, useFocus: false, dailyBonus: 0 });
-  const enchPills = [0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: `.${n}` }));
 
   container.innerHTML = `
     <main class="container">
@@ -81,23 +81,17 @@ export function mountCraftProfit(container: HTMLElement): () => void {
             <h2 class="eyebrow">${escapeHtml(t('cp.step1'))}</h2>
           </div>
 
-          <div class="example-bar" style="margin-top:0; margin-bottom:var(--s-3);">
-            <span class="hint">${escapeHtml(t('common.examples'))}</span>
-            ${CRAFT_EXAMPLES.map(
-              (ex) => `<button type="button" class="example-chip" data-cp-ex="${ex.id}" data-cp-ench="${ex.enchant}">${escapeHtml(ex.label)}</button>`
-            ).join('')}
-          </div>
+          <div id="cpPickerHost"></div>
 
-          <div class="option-list" id="cpTypeRow" style="margin-top:0; margin-bottom:var(--s-3);"></div>
-          <div id="cpSubBox"></div>
+          <details class="advanced-box" id="cpBrowseBox">
+            <summary>${escapeHtml(t('cp.browseCategory'))}</summary>
+            <div class="option-list" id="cpTypeRow" style="margin-top:0; margin-bottom:var(--s-3);"></div>
+            <div id="cpSubBox"></div>
+          </details>
+
           <div class="slot-chosen" id="cpChosen"></div>
 
           <div class="cmd-grid" style="margin-top:var(--s-4); align-items:end;">
-            <div class="field">
-              <span class="label">${escapeHtml(t('common.enchant'))}</span>
-              ${pillBarHtml(enchPills, String(enchantLevel), 'cpEnchPills', 'ench')}
-            </div>
-
             <label class="switch-row">
               <span>${escapeHtml(t('cp.useFocus'))} ${helpTipHtml(t('cp.focusHelp'))}</span>
               <input type="checkbox" id="cpUseFocus">
@@ -204,7 +198,6 @@ export function mountCraftProfit(container: HTMLElement): () => void {
   const typeRowEl = container.querySelector<HTMLElement>('#cpTypeRow')!;
   const subBoxEl = container.querySelector<HTMLElement>('#cpSubBox')!;
   const chosenEl = container.querySelector<HTMLElement>('#cpChosen')!;
-  const enchBarEl = container.querySelector<HTMLElement>('#cpEnchPills')!;
   const recipePanelEl = container.querySelector<HTMLElement>('#cpRecipePanel')!;
   const recipeBodyEl = container.querySelector<HTMLElement>('#cpRecipeBody')!;
   const advSummaryEl = container.querySelector<HTMLElement>('#cpAdvSummary')!;
@@ -240,11 +233,54 @@ export function mountCraftProfit(container: HTMLElement): () => void {
     return { itemType, weaponFamKey, armorMat };
   }
 
-  function syncEnchPills(): void {
-    enchBarEl.querySelectorAll<HTMLButtonElement>('[data-ench]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.ench === String(enchantLevel));
-    });
-  }
+  const picker = mountItemPicker(container.querySelector<HTMLElement>('#cpPickerHost')!, {
+    inputId: 'cpSearch',
+    tiers: ['', '4', '5', '6', '7', '8'],
+    initialTier: '',
+    enchants: [0, 1, 2, 3, 4],
+    initialEnchant: enchantLevel,
+    filterItem: (i) => Boolean(RECIPES[i.id]),
+    examples: CRAFT_EXAMPLES.map((ex) => ({ id: ex.id, label: ex.label, enchant: ex.enchant })),
+    isSelected: (item) => craftItem?.id === item.id,
+    onSelect: (item, ench) => {
+      craftItem = craftItem?.id === item.id ? null : item;
+      enchantLevel = ench;
+      if (craftItem) {
+        const { itemType, weaponFamKey, armorMat } = detectItemMeta(craftItem);
+        if (itemType) activeType = itemType;
+        activeSubcat = weaponFamKey ?? armorMat ?? null;
+        renderTypeRow();
+        renderSubPicker();
+      }
+      applyAutoBonusCity();
+      renderChosen();
+      renderCraftList();
+      renderRecipe();
+    },
+    onExample: (ex) => {
+      const item = ITEM_BY_ID.get(ex.id);
+      if (!item) return;
+      craftItem = item;
+      enchantLevel = ex.enchant ?? 0;
+      picker.setEnchant(enchantLevel);
+      const { itemType, weaponFamKey, armorMat } = detectItemMeta(item);
+      if (itemType) activeType = itemType;
+      activeSubcat = weaponFamKey ?? armorMat ?? null;
+      renderTypeRow();
+      renderSubPicker();
+      applyAutoBonusCity();
+      renderChosen();
+      renderRecipe();
+      void runCraftCalc();
+    },
+    onStateChange: (_tier, ench) => {
+      enchantLevel = ench;
+      if (craftItem) {
+        renderChosen();
+        renderRecipe();
+      }
+    },
+  });
 
   function updateAdvSummary(): void {
     const totalTax = (parseFloat(taxEl.value) || 0) + (parseFloat(setupEl.value) || 0);
@@ -450,13 +486,13 @@ export function mountCraftProfit(container: HTMLElement): () => void {
       <span>${escapeHtml(t('cp.craftingLabel'))}</span>
       ${itemIconHtml(fullId, enchantLevel, 24)}
       <span class="name">${escapeHtml(displayName)}</span>
-      <button type="button" class="fav-star${fav ? ' active' : ''}" id="cpFavBtn" title="Favorite">${fav ? '★' : '☆'}</button>
+      <button type="button" class="fav-star${fav ? ' active' : ''}" id="cpFavBtn" title="Favorite">${starIconSvg(fav)}</button>
       <button type="button" class="unselect-btn">${escapeHtml(t('bp.unselect'))}</button>`;
     chosenEl.querySelector('#cpFavBtn')?.addEventListener('click', (e) => {
       const next = toggleFavorite({ id: fullId, en: displayName, enchant: enchantLevel });
       const b = e.currentTarget as HTMLButtonElement;
       b.classList.toggle('active', next);
-      b.textContent = next ? '★' : '☆';
+      b.innerHTML = starIconSvg(next);
     });
     chosenEl.querySelector('.unselect-btn')?.addEventListener('click', () => {
       craftItem = null;
@@ -1006,34 +1042,6 @@ export function mountCraftProfit(container: HTMLElement): () => void {
 
   fetchBtn.addEventListener('click', () => void runCraftCalc());
   scanCatBtn.addEventListener('click', () => void runCategoryScan());
-
-  container.querySelectorAll<HTMLButtonElement>('[data-cp-ex]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const item = ITEM_BY_ID.get(btn.dataset.cpEx ?? '');
-      if (!item) return;
-      craftItem = item;
-      enchantLevel = parseInt(btn.dataset.cpEnch ?? '0', 10) || 0;
-      syncEnchPills();
-      const { itemType, weaponFamKey, armorMat } = detectItemMeta(item);
-      if (itemType) activeType = itemType;
-      activeSubcat = weaponFamKey ?? armorMat ?? null;
-      renderTypeRow();
-      renderSubPicker();
-      applyAutoBonusCity();
-      renderChosen();
-      renderRecipe();
-      void runCraftCalc();
-    });
-  });
-
-  enchBarEl.querySelectorAll<HTMLButtonElement>('[data-ench]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      enchantLevel = parseInt(btn.dataset.ench ?? '0', 10) || 0;
-      syncEnchPills();
-      renderChosen();
-      renderRecipe();
-    });
-  });
 
   cityEl.addEventListener('change', () => {
     if (craftItem) {

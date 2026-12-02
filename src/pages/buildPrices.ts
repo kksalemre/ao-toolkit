@@ -6,7 +6,6 @@ import {
   WEAPON_FAMILIES,
   armorMaterialToken,
   itemCategoryToken,
-  normalizeText,
   weaponFamilyToken,
 } from '../core/catalog';
 import { buildAlbionItemId, fmtSilver } from '../core/economy';
@@ -23,6 +22,7 @@ import {
   skeletonHtml,
   verdictHtml,
 } from '../ui/components';
+import { mountItemPicker, type ItemPickerController } from '../ui/itemPicker';
 
 const DEFAULT_SLOTS = [
   'Weapon',
@@ -152,6 +152,7 @@ export function mountBuildPrices(container: HTMLElement): () => void {
     enchant: 0,
     activeCat: '',
   }));
+  const slotPickers: ItemPickerController[] = [];
   let openSlotIdx: number | null = 0;
 
   container.innerHTML = `
@@ -269,20 +270,6 @@ export function mountBuildPrices(container: HTMLElement): () => void {
     return tier ? list.filter((i) => String(i.tier) === tier) : list;
   }
 
-  function searchSlotItems(slot: string, query: string, tier: string): ItemEntry[] {
-    const allowed = SLOT_CATEGORY_MAP[slot] ?? [];
-    let list = ITEM_DB.filter((i) => allowed.includes(itemCategoryToken(i.id)));
-    if (tier) list = list.filter((i) => String(i.tier) === tier);
-    const nq = normalizeText(query);
-    if (nq) {
-      const rawQ = query.trim().toLowerCase();
-      list = list.filter((i) => normalizeText(i.en).includes(nq) || i.id.toLowerCase().includes(rawQ));
-    } else if (!tier) {
-      return [];
-    }
-    return list.slice(0, 20);
-  }
-
   function renderSlotSummary(idx: number, rowEl: HTMLElement): void {
     const s = slotState[idx];
     const summaryEl = rowEl.querySelector<HTMLElement>('.slot-summary')!;
@@ -315,7 +302,7 @@ export function mountBuildPrices(container: HTMLElement): () => void {
   function renderAllSlotSummaries(): void {
     slotsEl.querySelectorAll<HTMLElement>('.slot-row').forEach((rowEl) => {
       const idx = parseInt(rowEl.dataset.row ?? '0', 10);
-      rowEl.querySelector<HTMLSelectElement>('.slot-enchant')!.value = String(slotState[idx].enchant);
+      slotPickers[idx]?.setEnchant(slotState[idx].enchant);
       renderSlotSummary(idx, rowEl);
     });
   }
@@ -323,23 +310,16 @@ export function mountBuildPrices(container: HTMLElement): () => void {
   function renderSlotOptions(idx: number, rowEl: HTMLElement): void {
     const s = slotState[idx];
     const outEl = rowEl.querySelector<HTMLElement>('.slot-results')!;
-    const tierVal = rowEl.querySelector<HTMLSelectElement>('.slot-tier')!.value;
+    const tierVal = slotPickers[idx]?.getTier() ?? '';
     const isCatSlot = ['Weapon', 'Head', 'Armor', 'Shoes'].includes(s.slot);
 
-    let list: ItemEntry[] = [];
-    if (isCatSlot) {
-      if (!s.activeCat) {
-        outEl.innerHTML = '';
-        return;
-      }
-      list = itemsInCategory(s.slot, s.activeCat, tierVal);
-    } else {
-      const q = rowEl.querySelector<HTMLInputElement>('.slot-search')!.value;
-      list = searchSlotItems(s.slot, q, tierVal);
+    if (!isCatSlot || !s.activeCat) {
+      outEl.innerHTML = '';
+      return;
     }
-
+    const list = itemsInCategory(s.slot, s.activeCat, tierVal);
     if (list.length === 0) {
-      outEl.innerHTML = s.activeCat || tierVal ? `<span class="hint">${escapeHtml(t('common.noData'))}</span>` : '';
+      outEl.innerHTML = `<span class="hint">${escapeHtml(t('common.noData'))}</span>`;
       return;
     }
 
@@ -354,6 +334,7 @@ export function mountBuildPrices(container: HTMLElement): () => void {
         s.chosen = isSel ? null : item;
         renderSlotSummary(idx, rowEl);
         renderSlotOptions(idx, rowEl);
+        slotPickers[idx]?.refresh();
       });
       outEl.appendChild(btn);
     });
@@ -381,35 +362,12 @@ export function mountBuildPrices(container: HTMLElement): () => void {
             </div>
             <div class="slot-head-right">
               <span class="slot-action-label">${escapeHtml(t('bp.pickSlot'))}</span>
-              <span>▾</span>
+              <span class="slot-chev" aria-hidden="true">▾</span>
             </div>
           </button>
           <div class="slot-body">
             <div class="slot-picker">
-              <div class="row">
-                ${
-                  categories
-                    ? ''
-                    : `<div class="field" style="min-width:190px;">
-                         <label>${escapeHtml(t('pc.searchLabel'))}</label>
-                         <input type="text" class="slot-search" placeholder="${escapeHtml(t('bp.searchPlaceholder'))}">
-                       </div>`
-                }
-                <div class="field" style="max-width:105px;">
-                  <label>${escapeHtml(t('common.tier'))}</label>
-                  <select class="slot-tier">
-                    <option value="">${escapeHtml(t('common.all'))}</option>
-                    ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}">T${n}</option>`).join('')}
-                  </select>
-                </div>
-                <div class="field" style="max-width:95px;">
-                  <label>Enchant</label>
-                  <select class="slot-enchant">
-                    <option value="0">.0</option><option value="1">.1</option>
-                    <option value="2">.2</option><option value="3">.3</option><option value="4">.4</option>
-                  </select>
-                </div>
-              </div>
+              <div class="slot-picker-host"></div>
               ${
                 categories
                   ? `<div class="option-list">${categories
@@ -427,6 +385,32 @@ export function mountBuildPrices(container: HTMLElement): () => void {
 
     slotsEl.querySelectorAll<HTMLElement>('.slot-row').forEach((rowEl) => {
       const idx = parseInt(rowEl.dataset.row ?? '0', 10);
+      const s = slotState[idx];
+      const allowedCats = SLOT_CATEGORY_MAP[s.slot] ?? [];
+
+      slotPickers[idx] = mountItemPicker(rowEl.querySelector<HTMLElement>('.slot-picker-host')!, {
+        compact: true,
+        placeholder: t('bp.searchPlaceholder'),
+        tiers: ['', '4', '5', '6', '7', '8'],
+        initialTier: '',
+        enchants: [0, 1, 2, 3, 4],
+        initialEnchant: s.enchant,
+        maxResults: 20,
+        filterItem: (item) => allowedCats.includes(itemCategoryToken(item.id)),
+        isSelected: (item) => s.chosen?.id === item.id,
+        onSelect: (item, ench) => {
+          s.chosen = s.chosen?.id === item.id ? null : item;
+          s.enchant = ench;
+          renderSlotSummary(idx, rowEl);
+          renderSlotOptions(idx, rowEl);
+        },
+        onStateChange: (_tier, ench) => {
+          s.enchant = ench;
+          renderSlotSummary(idx, rowEl);
+          renderSlotOptions(idx, rowEl);
+        },
+      });
+
       rowEl.querySelector<HTMLButtonElement>('.slot-head')?.addEventListener('click', () => {
         openSlotIdx = openSlotIdx === idx ? null : idx;
         syncAccordion();
@@ -435,19 +419,12 @@ export function mountBuildPrices(container: HTMLElement): () => void {
       rowEl.querySelectorAll<HTMLButtonElement>('.cat-chip').forEach((chip) => {
         chip.addEventListener('click', () => {
           const key = chip.dataset.cat ?? '';
-          slotState[idx].activeCat = slotState[idx].activeCat === key ? '' : key;
+          s.activeCat = s.activeCat === key ? '' : key;
           rowEl.querySelectorAll<HTMLButtonElement>('.cat-chip').forEach((c) => {
-            c.classList.toggle('active', c.dataset.cat === slotState[idx].activeCat);
+            c.classList.toggle('active', c.dataset.cat === s.activeCat);
           });
           renderSlotOptions(idx, rowEl);
         });
-      });
-
-      rowEl.querySelector('.slot-tier')?.addEventListener('change', () => renderSlotOptions(idx, rowEl));
-      rowEl.querySelector('.slot-search')?.addEventListener('input', () => renderSlotOptions(idx, rowEl));
-      rowEl.querySelector<HTMLSelectElement>('.slot-enchant')?.addEventListener('change', (e) => {
-        slotState[idx].enchant = parseInt((e.target as HTMLSelectElement).value, 10) || 0;
-        renderSlotSummary(idx, rowEl);
       });
     });
   }
@@ -487,7 +464,7 @@ export function mountBuildPrices(container: HTMLElement): () => void {
         missing++;
       }
       s.enchant = targetEnch;
-      rowEl.querySelector<HTMLSelectElement>('.slot-enchant')!.value = String(targetEnch);
+      slotPickers[idx]?.setEnchant(targetEnch);
       renderSlotSummary(idx, rowEl);
     });
     const missStr = missing > 0 ? t('bp.bulkMissing', { n: missing }) : '';
@@ -562,7 +539,7 @@ export function mountBuildPrices(container: HTMLElement): () => void {
             const p = priceMap.get(li.id)?.get(c.city) ?? 0;
             return `
               <tr>
-                <td>${itemIconHtml(li.id, li.enchant, 20)} <b>${escapeHtml(trTerm(li.slot, lang))}</b> — ${escapeHtml(li.en)}</td>
+                <td><div class="item-cell">${itemIconHtml(li.id, li.enchant, 20)}<span><b>${escapeHtml(trTerm(li.slot, lang))}</b> — ${escapeHtml(li.en)}</span></div></td>
                 <td class="num ${p > 0 ? 'profit-pos' : 'profit-neg'}">${p > 0 ? fmtSilver(p) : escapeHtml(t('common.noData'))}</td>
               </tr>`;
           })
@@ -588,7 +565,7 @@ export function mountBuildPrices(container: HTMLElement): () => void {
       .map(
         (li) => `
         <tr>
-          <td>${itemIconHtml(li.id, li.enchant, 20)} <b>${escapeHtml(trTerm(li.slot, lang))}</b> — ${escapeHtml(li.en)}</td>
+          <td><div class="item-cell">${itemIconHtml(li.id, li.enchant, 20)}<span><b>${escapeHtml(trTerm(li.slot, lang))}</b> — ${escapeHtml(li.en)}</span></div></td>
           <td>${li.best ? cityBadgeHtml(li.best.city) : escapeHtml(t('common.noData'))}</td>
           <td class="num">${li.best ? fmtSilver(li.best.price) : '—'}</td>
         </tr>`

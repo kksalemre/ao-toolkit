@@ -14,14 +14,14 @@ interface NavRouteItem {
 const ICONS = {
   price: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
   top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M7 16v-5M12 16V7M17 16v-9"/></svg>',
-  gold: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></svg>',
-  salvage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5M11 19h8.2a1.8 1.8 0 0 0 1.55-.89l.9-1.58M14 4l3 5-3 5"/></svg>',
-  enchant: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.2 4.8L19 10l-4.8 2.2L12 17l-2.2-4.8L5 10l4.8-2.2z"/></svg>',
+  gold: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5v9M14.5 9.5H11a1.75 1.75 0 0 0 0 3.5h2a1.75 1.75 0 0 1 0 3.5H9.5"/></svg>',
+  salvage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>',
+  enchant: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 4 2.2 5.8L20 12l-5.8 2.2L12 20l-2.2-5.8L4 12l5.8-2.2z"/></svg>',
   flip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6 4 4 6-8M15 7h5v5"/></svg>',
-  portfolio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M3 12h18"/></svg>',
+  portfolio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M3 13h18"/></svg>',
   build: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 4v5c0 5-3 8-7 9-4-1-7-4-7-9V7l7-4z"/></svg>',
   craft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
-  refine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z"/><path d="M12 20v-9M20 6.5l-8 4.5M4 6.5l8 4.5"/></svg>',
+  refine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 21v-9M20 7.5l-8 4.5M4 7.5l8 4.5"/></svg>',
   transmute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4M21 17H3"/></svg>',
   journals: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
   study: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 3 3 6 3s6-1 6-3v-5"/></svg>',
@@ -74,7 +74,7 @@ export function renderNav(
   // 1. Left Icon Rail (Desktop 52px icons + Mobile Drawer full links)
   railEl.innerHTML = `
     <a class="rail-brand" href="#/price-check" title="AO Toolkit">
-      <img class="brand-logo" src="./logo.jpg" alt="AO Toolkit" width="30" height="30">
+      <span class="brand-logo-wrap"><img class="brand-logo" src="./logo.jpg" alt="AO Toolkit" width="30" height="30"></span>
       <span class="rail-brand-text">AO Toolkit</span>
     </a>
 
@@ -125,11 +125,11 @@ export function renderNav(
         <span class="th-sub">/ ALBION · ${srvShort}</span>
       </div>
       <div class="th-stats">
-        <div class="th-stat"><span class="k">Server</span><span class="v">${srvShort}</span></div>
-        <div class="th-stat"><span class="k">Tax</span><span class="v">${prefs.premium ? '4%' : '8%'}</span></div>
-        <div class="th-stat"><span class="k">Setup</span><span class="v">2.5%</span></div>
-        <div class="th-stat"><span class="k">Premium</span><span class="v ${prefs.premium ? 'pos' : 'neg'}">${prefs.premium ? 'ON' : 'OFF'}</span></div>
-        <div class="segmented" id="aoTopLangSwitch" role="group" aria-label="Language" style="width:auto;">
+        <div class="th-stat"><span class="k">${escapeHtml(t('nav.topServer'))}</span><span class="v">${srvShort}</span></div>
+        <div class="th-stat"><span class="k">${escapeHtml(t('nav.topTax'))}</span><span class="v">${prefs.premium ? '4%' : '8%'}</span></div>
+        <div class="th-stat"><span class="k">${escapeHtml(t('nav.topSetup'))}</span><span class="v">2.5%</span></div>
+        <div class="th-stat"><span class="k">Premium</span><span class="v ${prefs.premium ? 'pos' : 'neg'}">${escapeHtml(t(prefs.premium ? 'nav.topOn' : 'nav.topOff'))}</span></div>
+        <div class="segmented" id="aoTopLangSwitch" role="group" aria-label="${escapeHtml(t('nav.langAria'))}" style="width:auto;">
           <button type="button" data-lang="tr"${prefs.lang === 'tr' ? ' class="active"' : ''}>Türkçe</button>
           <button type="button" data-lang="en"${prefs.lang === 'en' ? ' class="active"' : ''}>English</button>
         </div>

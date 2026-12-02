@@ -1,5 +1,5 @@
 import { fetchDailyVolume, fetchPrices } from '../core/api';
-import { ITEM_BY_ID, searchItems } from '../core/catalog';
+import { ITEM_BY_ID } from '../core/catalog';
 import { buildAlbionItemId, fmtSilver } from '../core/economy';
 import { t } from '../core/i18n';
 import { getPrefs, isFavorite, toggleFavorite } from '../core/prefs';
@@ -12,11 +12,12 @@ import {
   freshnessHtml,
   helpTipHtml,
   itemIconHtml,
-  pillBarHtml,
   setBusy,
   skeletonHtml,
+  starIconSvg,
   verdictHtml,
 } from '../ui/components';
+import { mountItemPicker } from '../ui/itemPicker';
 
 const QUICK_EXAMPLES = [
   { id: 'T6_MAIN_RAPIER_MORGANA@1', en: "Master's Bloodletter .1", tier: 6, enchant: 1 },
@@ -31,15 +32,7 @@ export function mountPriceCheck(container: HTMLElement): () => void {
   const selectedCities = new Set<string>(ROYAL_CITIES);
   const selectedQualities = new Set<number>([1]);
   let includeBlackMarket = false;
-  let activeTier = '';
-  let activeEnchant = 0;
   let lastVolumes = new Map<string, number>();
-
-  const tierPills = [
-    { value: '', label: t('common.all') },
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `T${n}` })),
-  ];
-  const enchPills = [0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: `.${n}` }));
 
   container.innerHTML = `
     <main class="container">
@@ -52,30 +45,8 @@ export function mountPriceCheck(container: HTMLElement): () => void {
 
       <div class="workspace-stack">
         <section class="cmd-card">
-          <div class="cmd-grid">
-            <div class="field" style="grid-column: span 2;">
-              <label for="pcSearch">${escapeHtml(t('pc.searchLabel'))}</label>
-              <input type="text" id="pcSearch" placeholder="${escapeHtml(t('pc.searchPlaceholder'))}">
-            </div>
-            <div class="field">
-              <span class="label">${escapeHtml(t('common.tier'))}</span>
-              ${pillBarHtml(tierPills, activeTier, 'pcTierPills', 'tier')}
-            </div>
-            <div class="field">
-              <span class="label">${escapeHtml(t('common.enchant'))}</span>
-              ${pillBarHtml(enchPills, String(activeEnchant), 'pcEnchPills', 'ench')}
-            </div>
-          </div>
-
-          <div class="example-bar" style="margin-top:var(--s-3);">
-            <span class="hint">${escapeHtml(t('common.examples'))}</span>
-            ${QUICK_EXAMPLES.map(
-              (ex) => `<button type="button" class="example-chip" data-ex-id="${ex.id}">${escapeHtml(ex.en)}</button>`
-            ).join('')}
-          </div>
+          <div id="pcPickerHost"></div>
           <div id="pcFavBar" class="example-bar" style="display:none;"></div>
-
-          <div id="pcSearchResults" class="option-list"></div>
 
           <div class="field" style="margin-top:var(--s-3);">
             <span class="label">${escapeHtml(t('pc.selected'))} (<span id="pcSelCount">0</span>)</span>
@@ -113,11 +84,7 @@ export function mountPriceCheck(container: HTMLElement): () => void {
     ${footerHtml()}
   `;
 
-  const searchEl = container.querySelector<HTMLInputElement>('#pcSearch')!;
-  const tierBarEl = container.querySelector<HTMLElement>('#pcTierPills')!;
-  const enchBarEl = container.querySelector<HTMLElement>('#pcEnchPills')!;
   const favBarEl = container.querySelector<HTMLElement>('#pcFavBar')!;
-  const searchResEl = container.querySelector<HTMLElement>('#pcSearchResults')!;
   const chipsEl = container.querySelector<HTMLElement>('#pcSelectedChips')!;
   const selCountEl = container.querySelector<HTMLElement>('#pcSelCount')!;
   const filterSummaryEl = container.querySelector<HTMLElement>('#pcFilterSummary')!;
@@ -129,18 +96,36 @@ export function mountPriceCheck(container: HTMLElement): () => void {
   const statusEl = container.querySelector<HTMLElement>('#pcStatus')!;
   const resultsEl = container.querySelector<HTMLElement>('#pcResults')!;
 
+  const picker = mountItemPicker(container.querySelector<HTMLElement>('#pcPickerHost')!, {
+    inputId: 'pcSearch',
+    tiers: ['', '1', '2', '3', '4', '5', '6', '7', '8'],
+    initialTier: '',
+    enchants: [0, 1, 2, 3, 4],
+    initialEnchant: 0,
+    examples: QUICK_EXAMPLES.map((ex) => ({ id: ex.id, label: ex.en, enchant: ex.enchant, tier: ex.tier })),
+    isSelected: (base, ench) => selectedItems.has(buildAlbionItemId(base.id, ench)),
+    formatItemLabel: (base, ench) => base.en + (ench > 0 ? ` .${ench}` : ''),
+    onSelect: (base, ench) => {
+      const fullId = buildAlbionItemId(base.id, ench);
+      const displayName = base.en + (ench > 0 ? ` .${ench}` : '');
+      if (selectedItems.has(fullId)) selectedItems.delete(fullId);
+      else selectedItems.set(fullId, { id: fullId, en: displayName, tier: base.tier, enchant: ench });
+      renderChips();
+    },
+    onExample: (ex) => {
+      const found = QUICK_EXAMPLES.find((q) => q.id === ex.id);
+      if (!found) return;
+      selectedItems.clear();
+      selectedItems.set(found.id, { ...found });
+      picker.setEnchant(found.enchant);
+      renderChips();
+      void runCheck();
+    },
+  });
+
   function setStatus(msg: string, kind?: 'ok' | 'err'): void {
     statusEl.className = 'status' + (kind ? ` ${kind}` : '');
     statusEl.textContent = msg;
-  }
-
-  function syncPillBars(): void {
-    tierBarEl.querySelectorAll<HTMLButtonElement>('[data-tier]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tier === activeTier);
-    });
-    enchBarEl.querySelectorAll<HTMLButtonElement>('[data-ench]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.ench === String(activeEnchant));
-    });
   }
 
   function renderFavoritesBar(): void {
@@ -165,10 +150,8 @@ export function mountPriceCheck(container: HTMLElement): () => void {
         const tier = tierMatch ? parseInt(tierMatch[1], 10) : 4;
         selectedItems.clear();
         selectedItems.set(fav.id, { id: fav.id, en: fav.en, tier, enchant: fav.enchant });
-        activeEnchant = fav.enchant;
-        syncPillBars();
+        picker.setEnchant(fav.enchant);
         renderChips();
-        renderSearch();
         void runCheck();
       });
     });
@@ -237,55 +220,25 @@ export function mountPriceCheck(container: HTMLElement): () => void {
       btn.addEventListener('click', () => {
         selectedItems.delete(item.id);
         renderChips();
-        renderSearch();
+        picker.refresh();
       });
 
       const starBtn = document.createElement('button');
       starBtn.type = 'button';
       const fav = isFavorite(item.id);
       starBtn.className = 'fav-star' + (fav ? ' active' : '');
-      starBtn.textContent = fav ? '★' : '☆';
+      starBtn.innerHTML = starIconSvg(fav);
       starBtn.title = 'Favorite';
       starBtn.addEventListener('click', () => {
         const next = toggleFavorite({ id: item.id, en: item.en, enchant: item.enchant });
         starBtn.classList.toggle('active', next);
-        starBtn.textContent = next ? '★' : '☆';
+        starBtn.innerHTML = starIconSvg(next);
         renderFavoritesBar();
       });
 
       wrap.appendChild(btn);
       wrap.appendChild(starBtn);
       chipsEl.appendChild(wrap);
-    });
-  }
-
-  function renderSearch(): void {
-    const query = searchEl.value;
-    if (!query.trim() && !activeTier) {
-      searchResEl.innerHTML = '';
-      return;
-    }
-    const items = searchItems(query, activeTier, 20);
-    if (items.length === 0) {
-      searchResEl.innerHTML = `<span class="hint">${escapeHtml(t('common.noData'))}</span>`;
-      return;
-    }
-    searchResEl.innerHTML = '';
-    items.forEach((base) => {
-      const fullId = buildAlbionItemId(base.id, activeEnchant);
-      const displayName = base.en + (activeEnchant > 0 ? ` .${activeEnchant}` : '');
-      const isSel = selectedItems.has(fullId);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'option' + (isSel ? ' active' : '');
-      btn.innerHTML = `${itemIconHtml(fullId, activeEnchant, 20)}<span>${escapeHtml(displayName)}</span>`;
-      btn.addEventListener('click', () => {
-        if (selectedItems.has(fullId)) selectedItems.delete(fullId);
-        else selectedItems.set(fullId, { id: fullId, en: displayName, tier: base.tier, enchant: activeEnchant });
-        renderChips();
-        renderSearch();
-      });
-      searchResEl.appendChild(btn);
     });
   }
 
@@ -441,46 +394,16 @@ export function mountPriceCheck(container: HTMLElement): () => void {
     }
   }
 
-  searchEl.addEventListener('input', renderSearch);
-  tierBarEl.querySelectorAll<HTMLButtonElement>('[data-tier]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeTier = btn.dataset.tier ?? '';
-      syncPillBars();
-      renderSearch();
-    });
-  });
-  enchBarEl.querySelectorAll<HTMLButtonElement>('[data-ench]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeEnchant = parseInt(btn.dataset.ench ?? '0', 10) || 0;
-      syncPillBars();
-      renderSearch();
-    });
-  });
-
   bmToggleEl.addEventListener('change', () => {
     includeBlackMarket = bmToggleEl.checked;
     updateFilterSummary();
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-ex-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const ex = QUICK_EXAMPLES.find((e) => e.id === btn.dataset.exId);
-      if (!ex) return;
-      selectedItems.clear();
-      selectedItems.set(ex.id, { ...ex });
-      activeEnchant = ex.enchant;
-      syncPillBars();
-      renderChips();
-      renderSearch();
-      void runCheck();
-    });
   });
 
   fetchBtn.addEventListener('click', () => void runCheck());
   clearBtn.addEventListener('click', () => {
     selectedItems.clear();
     renderChips();
-    renderSearch();
+    picker.refresh();
     resultsEl.innerHTML = emptyStateHtml(t('pc.emptyTitle'), t('pc.emptyDetail'));
     setStatus('');
   });
@@ -514,8 +437,7 @@ export function mountPriceCheck(container: HTMLElement): () => void {
 
       selectedItems.clear();
       selectedItems.set(fullId, { id: fullId, en: displayName, tier, enchant: ench });
-      activeEnchant = ench;
-      syncPillBars();
+      picker.setEnchant(ench);
       renderChips();
       void runCheck();
     }

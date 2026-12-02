@@ -77,6 +77,7 @@ function renderApp(): void {
     cleanupCurrent = null;
   }
   shellEl?.classList.remove('sidebar-open');
+  document.documentElement.lang = getPrefs().lang;
   currentRoute = resolveRoute();
   document.title = currentRoute.titleKey ? `${t(currentRoute.titleKey)} — AO Toolkit` : 'AO Toolkit';
   renderNav(navRoot, mobileBarEl, shellEl, backdropEl, currentRoute.hash);
@@ -87,7 +88,8 @@ function renderApp(): void {
 
 window.addEventListener('hashchange', renderApp);
 
-subscribePrefs((_prefs, changed) => {
+subscribePrefs((prefs, changed) => {
+  document.documentElement.lang = prefs.lang;
   renderNav(navRoot, mobileBarEl, shellEl, backdropEl, currentRoute.hash);
 
   if (changed.includes('server')) {

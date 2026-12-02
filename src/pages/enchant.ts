@@ -1,5 +1,5 @@
 import { fetchPrices } from '../core/api';
-import { ITEM_BY_ID, ITEM_DB, itemCategoryToken, normalizeText } from '../core/catalog';
+import { ITEM_BY_ID, itemCategoryToken } from '../core/catalog';
 import { fmtSilver, getEnchantCurrencyCount } from '../core/economy';
 import { t, trTerm } from '../core/i18n';
 import { getPrefs } from '../core/prefs';
@@ -16,6 +16,7 @@ import {
   skeletonHtml,
   verdictHtml,
 } from '../ui/components';
+import { mountItemPicker } from '../ui/itemPicker';
 
 const PRESETS = [
   { baseId: 'ARMOR_PLATE_SET1', name: 'Plate Armor', tier: 6 },
@@ -43,7 +44,6 @@ export function mountEnchant(container: HTMLElement): () => void {
     tier: 6,
   };
 
-  const tierPills = [4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `T${n}` }));
   const stepPills = [
     { value: '0', label: '.0 → .1 (Rune)' },
     { value: '1', label: '.1 → .2 (Soul)' },
@@ -61,15 +61,9 @@ export function mountEnchant(container: HTMLElement): () => void {
 
       <div class="workspace-stack">
         <section class="cmd-card">
-          <div class="cmd-grid">
-            <div class="field" style="grid-column: span 2;">
-              <label for="enSearch">${escapeHtml(t('en.searchItem'))}</label>
-              <input type="text" id="enSearch" placeholder="${escapeHtml(t('en.searchPlaceholder'))}">
-            </div>
-            <div class="field">
-              <span class="label">${escapeHtml(t('common.tier'))}</span>
-              ${pillBarHtml(tierPills, String(activeTier), 'enTierPills', 'tier')}
-            </div>
+          <div id="enPickerHost"></div>
+
+          <div class="cmd-grid" style="margin-top:var(--s-3);">
             <div class="field">
               <span class="label">${escapeHtml(t('en.step'))}</span>
               ${pillBarHtml(stepPills, String(activeFrom), 'enStepPills', 'step')}
@@ -80,13 +74,6 @@ export function mountEnchant(container: HTMLElement): () => void {
             </div>
           </div>
 
-          <div class="example-bar" style="margin-top:var(--s-3);">
-            <span class="hint">${escapeHtml(t('en.quickPresets'))}</span>
-            ${PRESETS.map(
-              (p) => `<button type="button" class="example-chip" data-preset="T${p.tier}_${p.baseId}">${escapeHtml(trTerm(p.name, lang))}</button>`
-            ).join('')}
-          </div>
-          <div id="enSearchResults" class="option-list"></div>
           <div class="inline-meta" id="enRecipeNote" style="margin-top:var(--s-3);"></div>
 
           <div class="cmd-footer">
@@ -101,9 +88,6 @@ export function mountEnchant(container: HTMLElement): () => void {
     ${footerHtml()}
   `;
 
-  const searchEl = container.querySelector<HTMLInputElement>('#enSearch')!;
-  const searchResEl = container.querySelector<HTMLElement>('#enSearchResults')!;
-  const tierBarEl = container.querySelector<HTMLElement>('#enTierPills')!;
   const stepBarEl = container.querySelector<HTMLElement>('#enStepPills')!;
   const qtyEl = container.querySelector<HTMLInputElement>('#enQty')!;
   const noteEl = container.querySelector<HTMLElement>('#enRecipeNote')!;
@@ -111,15 +95,49 @@ export function mountEnchant(container: HTMLElement): () => void {
   const statusEl = container.querySelector<HTMLElement>('#enStatus')!;
   const resultsEl = container.querySelector<HTMLElement>('#enResults')!;
 
+  const picker = mountItemPicker(container.querySelector<HTMLElement>('#enPickerHost')!, {
+    inputId: 'enSearch',
+    searchLabel: t('en.searchItem'),
+    placeholder: t('en.searchPlaceholder'),
+    tiers: ['4', '5', '6', '7', '8'],
+    initialTier: String(activeTier),
+    enchants: [],
+    requireQueryForResults: true,
+    filterItem: (i) => ENCHANTABLE_CATS.has(itemCategoryToken(i.id)),
+    examples: PRESETS.map((p) => ({
+      id: `T${p.tier}_${p.baseId}`,
+      label: trTerm(p.name, lang),
+      tier: p.tier,
+    })),
+    examplesLabel: t('en.quickPresets'),
+    isSelected: (item) => selectedBase.id === item.id,
+    formatItemLabel: (item) => item.en,
+    onSelect: (item) => {
+      selectedBase = item;
+      activeTier = item.tier;
+      updateNote();
+    },
+    onExample: (ex) => {
+      const found = ITEM_BY_ID.get(ex.id);
+      if (!found) return;
+      selectedBase = found;
+      activeTier = found.tier;
+      picker.setTier(String(activeTier));
+      updateNote();
+      void runCompare();
+    },
+    onStateChange: (tierStr) => {
+      activeTier = parseInt(tierStr, 10) || 6;
+      updateNote();
+    },
+  });
+
   function getResolvedItem(): ItemEntry {
     const candidateId = `T${activeTier}${selectedBase.id.replace(/^T\d+/, '')}`;
     return ITEM_BY_ID.get(candidateId) ?? selectedBase;
   }
 
-  function syncPills(): void {
-    tierBarEl.querySelectorAll<HTMLButtonElement>('[data-tier]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tier === String(activeTier));
-    });
+  function syncStepPills(): void {
     stepBarEl.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => {
       b.classList.toggle('active', b.dataset.step === String(activeFrom));
     });
@@ -128,7 +146,7 @@ export function mountEnchant(container: HTMLElement): () => void {
   function updateNote(): void {
     const item = getResolvedItem();
     activeTier = item.tier;
-    syncPills();
+    syncStepPills();
     const to = activeFrom + 1;
     const cur = CURRENCY_BY_LEVEL[to];
     const count = getEnchantCurrencyCount(item.id);
@@ -141,39 +159,6 @@ export function mountEnchant(container: HTMLElement): () => void {
       count,
       currency: escapeHtml(cur.label),
     })}</span>`;
-  }
-
-  function renderSearch(): void {
-    const q = searchEl.value.trim();
-    if (!q) {
-      searchResEl.innerHTML = '';
-      return;
-    }
-    const nq = normalizeText(q);
-    const matches = ITEM_DB.filter(
-      (i) =>
-        i.tier === activeTier &&
-        ENCHANTABLE_CATS.has(itemCategoryToken(i.id)) &&
-        (normalizeText(i.en).includes(nq) || i.id.toLowerCase().includes(q.toLowerCase()))
-    ).slice(0, 18);
-
-    if (matches.length === 0) {
-      searchResEl.innerHTML = `<span class="hint">${escapeHtml(t('common.noData'))}</span>`;
-      return;
-    }
-    searchResEl.innerHTML = '';
-    matches.forEach((item) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'option' + (selectedBase.id === item.id ? ' active' : '');
-      btn.innerHTML = `${itemIconHtml(item.id, 0, 20)}<span>${escapeHtml(item.en)}</span>`;
-      btn.addEventListener('click', () => {
-        selectedBase = item;
-        updateNote();
-        renderSearch();
-      });
-      searchResEl.appendChild(btn);
-    });
   }
 
   function bestSell(rows: PriceRow[], itemId: string): Map<string, { price: number; date: string }> {
@@ -324,32 +309,12 @@ export function mountEnchant(container: HTMLElement): () => void {
   }
 
   fetchBtn.addEventListener('click', () => void runCompare());
-  searchEl.addEventListener('input', renderSearch);
-
-  tierBarEl.querySelectorAll<HTMLButtonElement>('[data-tier]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeTier = parseInt(btn.dataset.tier ?? '6', 10);
-      updateNote();
-      renderSearch();
-    });
-  });
 
   stepBarEl.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeFrom = parseInt(btn.dataset.step ?? '0', 10);
-      syncPills();
+      syncStepPills();
       updateNote();
-    });
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const item = ITEM_BY_ID.get(btn.dataset.preset ?? '');
-      if (!item) return;
-      selectedBase = item;
-      activeTier = item.tier;
-      updateNote();
-      void runCompare();
     });
   });
 

@@ -27,13 +27,17 @@ export function escapeHtml(value: string | number): string {
   );
 }
 
+export function starIconSvg(filled: boolean): string {
+  return `<svg width="13" height="13" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+}
+
 export function itemIconHtml(itemId: string, enchant?: number, px = 22): string {
   ensureImageErrorListener();
   const enchMatch = itemId.match(/@(\d+)$/);
   const lvl = enchant ?? (enchMatch ? parseInt(enchMatch[1], 10) : 0);
   const enchClass = lvl > 0 && lvl <= 4 ? ` ench-${lvl}` : '';
-  const scaledPx = Math.max(46, Math.min(64, Math.round(px * 2.4)));
-  return `<span class="item-icon-wrap${enchClass}"><img class="item-icon" width="${scaledPx}" height="${scaledPx}" loading="lazy" alt="" src="${RENDER_BASE}${encodeURIComponent(itemId)}.png?size=217"></span>`;
+  const sizePx = Math.max(24, Math.min(44, Math.round(px * 1.5)));
+  return `<span class="item-icon-wrap${enchClass}"><img class="item-icon" width="${sizePx}" height="${sizePx}" style="width:${sizePx}px;height:${sizePx}px;" loading="lazy" alt="" src="${RENDER_BASE}${encodeURIComponent(itemId)}.png?size=217"></span>`;
 }
 
 export function cityBadgeHtml(city: string): string {
@@ -74,7 +78,6 @@ export function pillBarHtml(
 export function freshnessHtml(dateStr: string | null | undefined, dailyVolume: number | undefined, lang: Lang): string {
   const level = getFreshness(dateStr);
   const ageText = formatTimeAgo(dateStr, lang);
-  const dot = level === 'fresh' ? '🟢' : level === 'warn' ? '🟡' : level === 'stale' ? '🔴' : '⚪';
   let volHtml = '';
   if (dailyVolume !== undefined) {
     volHtml =
@@ -82,7 +85,7 @@ export function freshnessHtml(dateStr: string | null | undefined, dailyVolume: n
         ? `<span class="vol-tag">${escapeHtml(t('common.perDay', { n: dailyVolume }, lang))}</span>`
         : `<span class="vol-tag" style="color:var(--red)">${escapeHtml(t('common.lowVolume', undefined, lang))}</span>`;
   }
-  return `<span class="fresh-badge fresh-badge--${level}">${dot} ${escapeHtml(ageText)}</span>${volHtml}`;
+  return `<span class="fresh-badge fresh-badge--${level}"><span class="fresh-dot" aria-hidden="true"></span>${escapeHtml(ageText)}</span>${volHtml}`;
 }
 
 export function emptyStateHtml(title: string, detail?: string): string {

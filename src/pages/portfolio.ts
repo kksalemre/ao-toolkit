@@ -1,10 +1,10 @@
 import { fetchPrices } from '../core/api';
-import { searchItems } from '../core/catalog';
 import { buildAlbionItemId, computePortfolioFifo, fmtSilver, type PortfolioTrade } from '../core/economy';
 import { t } from '../core/i18n';
 import { getPrefs } from '../core/prefs';
 import { QUALITY_LABELS, ROYAL_CITIES, type ItemEntry } from '../core/types';
 import { emptyStateHtml, escapeHtml, footerHtml, itemIconHtml, setBusy } from '../ui/components';
+import { mountItemPicker } from '../ui/itemPicker';
 
 const PORTFOLIO_STORAGE_KEY = 'ao_toolkit_portfolio_v1';
 
@@ -33,6 +33,7 @@ export function mountPortfolio(container: HTMLElement): () => void {
 
   let trades: PortfolioTrade[] = loadTrades();
   let chosenItem: ItemEntry | null = null;
+  let chosenEnchant = 0;
   const livePriceMap = new Map<string, number>();
 
   container.innerHTML = `
@@ -46,17 +47,10 @@ export function mountPortfolio(container: HTMLElement): () => void {
 
       <div class="workspace-stack">
         <section class="cmd-card">
-          <div class="cmd-grid">
-            <div class="field" style="grid-column: span 2;">
-              <label for="pfSearch">${escapeHtml(t('pc.searchLabel'))}</label>
-              <input type="text" id="pfSearch" placeholder="${escapeHtml(t('pc.searchPlaceholder'))}">
-            </div>
-            <div class="field" style="max-width:100px;">
-              <label for="pfEnch">${escapeHtml(t('common.enchant'))}</label>
-              <select id="pfEnch">
-                ${[0, 1, 2, 3, 4].map((n) => `<option value="${n}">.${n}</option>`).join('')}
-              </select>
-            </div>
+          <div id="pfPickerHost"></div>
+          <div class="slot-chosen" id="pfChosen"></div>
+
+          <div class="cmd-grid" style="margin-top:var(--s-3);">
             <div class="field" style="max-width:130px;">
               <label for="pfQuality">${escapeHtml(t('common.quality'))}</label>
               <select id="pfQuality">
@@ -65,12 +59,6 @@ export function mountPortfolio(container: HTMLElement): () => void {
                   .join('')}
               </select>
             </div>
-          </div>
-
-          <div class="option-list" id="pfSearchResults"></div>
-          <div class="slot-chosen" id="pfChosen"></div>
-
-          <div class="cmd-grid" style="margin-top:var(--s-3);">
             <div class="field" style="max-width:130px;">
               <label for="pfSide">${escapeHtml(t('pf.side'))}</label>
               <select id="pfSide">
@@ -110,10 +98,7 @@ export function mountPortfolio(container: HTMLElement): () => void {
     ${footerHtml()}
   `;
 
-  const searchEl = container.querySelector<HTMLInputElement>('#pfSearch')!;
-  const enchEl = container.querySelector<HTMLSelectElement>('#pfEnch')!;
   const qualEl = container.querySelector<HTMLSelectElement>('#pfQuality')!;
-  const searchResEl = container.querySelector<HTMLElement>('#pfSearchResults')!;
   const chosenEl = container.querySelector<HTMLElement>('#pfChosen')!;
   const sideEl = container.querySelector<HTMLSelectElement>('#pfSide')!;
   const qtyEl = container.querySelector<HTMLInputElement>('#pfQty')!;
@@ -125,13 +110,33 @@ export function mountPortfolio(container: HTMLElement): () => void {
   const statusEl = container.querySelector<HTMLElement>('#pfStatus')!;
   const bodyEl = container.querySelector<HTMLElement>('#pfBody')!;
 
+  const picker = mountItemPicker(container.querySelector<HTMLElement>('#pfPickerHost')!, {
+    inputId: 'pfSearch',
+    tiers: ['', '4', '5', '6', '7', '8'],
+    initialTier: '',
+    enchants: [0, 1, 2, 3, 4],
+    initialEnchant: 0,
+    maxResults: 12,
+    isSelected: (m) => chosenItem?.id === m.id,
+    onSelect: (item, ench) => {
+      chosenItem = item;
+      chosenEnchant = ench;
+      picker.clearQuery();
+      renderChosen();
+    },
+    onStateChange: (_t, ench) => {
+      chosenEnchant = ench;
+      if (chosenItem) renderChosen();
+    },
+  });
+
   function renderChosen(): void {
     if (!chosenItem) {
       chosenEl.innerHTML = `<span class="hint">${escapeHtml(t('bp.noneSlot'))}</span>`;
       addBtn.disabled = true;
       return;
     }
-    const ench = parseInt(enchEl.value, 10) || 0;
+    const ench = chosenEnchant;
     const fullId = buildAlbionItemId(chosenItem.id, ench);
     const label = `${chosenItem.en}${ench > 0 ? ` .${ench}` : ''}`;
     addBtn.disabled = false;
@@ -142,29 +147,6 @@ export function mountPortfolio(container: HTMLElement): () => void {
     chosenEl.querySelector('.unselect-btn')?.addEventListener('click', () => {
       chosenItem = null;
       renderChosen();
-    });
-  }
-
-  function renderSearch(): void {
-    const q = searchEl.value.trim();
-    if (!q) {
-      searchResEl.innerHTML = '';
-      return;
-    }
-    const matches = searchItems(q, '', 12);
-    searchResEl.innerHTML = '';
-    matches.forEach((m) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'option' + (chosenItem?.id === m.id ? ' active' : '');
-      btn.innerHTML = `${itemIconHtml(m.id, 0, 18)}<span>${escapeHtml(m.en)}</span>`;
-      btn.addEventListener('click', () => {
-        chosenItem = m;
-        searchResEl.innerHTML = '';
-        searchEl.value = '';
-        renderChosen();
-      });
-      searchResEl.appendChild(btn);
     });
   }
 
@@ -222,7 +204,7 @@ export function mountPortfolio(container: HTMLElement): () => void {
             <td class="num">${fmtSilver(tr.qty)}</td>
             <td class="num">${fmtSilver(tr.price)}</td>
             <td class="num">${fmtSilver(tr.qty * tr.price)}</td>
-            <td><button type="button" class="unselect-btn" data-del-trade="${escapeHtml(tr.id)}">✕</button></td>
+            <td><button type="button" class="unselect-btn" data-del-trade="${escapeHtml(tr.id)}" aria-label="${escapeHtml(t('common.clear'))}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></td>
           </tr>`;
       })
       .join('');
@@ -311,11 +293,9 @@ export function mountPortfolio(container: HTMLElement): () => void {
     }
   }
 
-  searchEl.addEventListener('input', renderSearch);
-  enchEl.addEventListener('change', renderChosen);
   addBtn.addEventListener('click', () => {
     if (!chosenItem) return;
-    const ench = parseInt(enchEl.value, 10) || 0;
+    const ench = chosenEnchant;
     const quality = parseInt(qualEl.value, 10) || 1;
     const qty = Math.max(1, parseInt(qtyEl.value, 10) || 1);
     const price = Math.max(0, parseInt(priceEl.value, 10) || 0);
