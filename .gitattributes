@@ -1,0 +1,2 @@
+src/data/*.json linguist-vendored
+public/sw.js linguist-vendored

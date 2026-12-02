@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/logo.jpg" alt="AO Toolkit Logo" width="96" />
+  <img src="public/logo.jpg" alt="AO Toolkit" width="96" />
 </p>
 
 <h1 align="center">AO Toolkit</h1>
@@ -10,36 +10,20 @@
 </p>
 
 <p align="center">
-  <a href="#english">🇬🇧 English</a> •
-  <a href="#türkçe">🇹🇷 Türkçe</a> •
-  <a href="#languages--diller">🌐 Languages / Diller</a>
+  <a href="#english">English</a> • <a href="#türkçe">Türkçe</a>
 </p>
 
 > **Unofficial fan project / Resmi olmayan topluluk projesi.** Not affiliated with Sandbox Interactive GmbH or Albion Online.
 
 ---
 
-## Languages / Diller
-
-| Language / Dil | Support / Destek | How to Switch / Nasıl Değiştirilir? |
-| :--- | :--- | :--- |
-| **English** | Full UI, all 13 calculators & item filters | Click **English** at the top bar |
-| **Türkçe** | Tüm arayüz, 13 hesaplayıcı ve eşya filtreleri | Üst çubuktan **Türkçe** seçeneğine tıklayın |
-
-**Global Player Settings / Genel Oyuncu Ayarları:**
-- **Servers / Sunucular:** `US` · `EU` · `Asia`
-- **Market Tax / Pazar Vergisi:** `Premium (4%)` · `Standard (8%)` + `2.5%` setup fee
-- **Currencies & Tiers / Seviye ve Büyü:** Tier `T1–T8` & Enchant `.0–.4`
-
----
-
 <a id="english"></a>
 
-## 🇬🇧 English
+## English
 
 ### What is AO Toolkit?
 
-**AO Toolkit** helps Albion Online players make quick, profitable market and crafting decisions without juggling spreadsheets. Search any item by name, compare live city prices, check Black Market opportunities, and see exact crafting or refining profit in seconds — free and without creating an account.
+**AO Toolkit** helps Albion Online players make quick, profitable market and crafting decisions without juggling spreadsheets. Search any item by name, compare live city prices across **US / EU / Asia**, toggle **Premium (4%)** or **Standard (8%)** tax, check Black Market opportunities, and calculate real profit in seconds — free and with no account required.
 
 ### Tools Included
 
@@ -58,23 +42,23 @@
 #### Crafting & Calculators
 - **Craft Profit** — Search any craftable item or scan whole categories with city bonuses, Focus, Hideout bonuses, Black Market, internal refining, and journal profits.
 - **Refining** — Automatically calculates in the matching Royal City bonus hub and shows the best city to sell refined materials.
-- **Transmutation** — Find the cheapest upgrade route across tiers and enchant levels for raw resources.
+- **Transmutation** — Find the cheapest upgrade route across tiers (`T1–T8`) and enchant levels (`.0–.4`) for raw resources.
 - **Journals Calculator** — Compare profit across all laborer types and tiers (`T4–T8`).
 - **Study Calculator** — Calculate Silver-per-Fame efficiency and how many items you need for your target spec level.
 
 ### Data Source
 
-Live market data is provided by the community-driven [Albion Online Data Project](https://www.albion-online-data.com/). Always check the freshness indicator before placing large market orders.
+Live market data comes from the community-driven [Albion Online Data Project](https://www.albion-online-data.com/). Always check the freshness indicator before placing large market orders.
 
 ---
 
 <a id="türkçe"></a>
 
-## 🇹🇷 Türkçe
+## Türkçe
 
 ### AO Toolkit Nedir?
 
-**AO Toolkit**, Albion Online oyuncularının karmaşık Excel tablolarıyla uğraşmadan hızlı ve net ticaret kararları almasını sağlayan ücretsiz bir yardımcı araçtır. Eşya adıyla anında arama yapabilir, şehir fiyatlarını karşılaştırabilir, Black Market fırsatlarını yakalayabilir ve üretim ya da rafine kârınızı saniyeler içinde görebilirsiniz. Hesap açmanız veya giriş yapmanız gerekmez.
+**AO Toolkit**, Albion Online oyuncularının karmaşık Excel tablolarıyla uğraşmadan hızlı ve net ticaret kararları almasını sağlayan ücretsiz bir yardımcı araçtır. Eşya adıyla anında arama yapabilir, **US / EU / Asia** sunucularındaki şehir fiyatlarını karşılaştırabilir, **Premium (%4)** veya **Standart (%8)** vergi oranını seçebilir, Black Market fırsatlarını yakalayabilir ve üretim ya da rafine kârınızı saniyeler içinde görebilirsiniz. Hesap açmanız gerekmez.
 
 ### Uygulamadaki Araçlar
 
@@ -93,7 +77,7 @@ Live market data is provided by the community-driven [Albion Online Data Project
 #### Üretim & Hesaplama
 - **Craft Kârı** — Üretmek istediğiniz eşyayı doğrudan arayın veya kategori taraması yapın; şehir bonusu, Focus, Hideout bonusu, Black Market, içeride rafine ve işçi günlüğü katkısıyla net kârı görün.
 - **Rafine** — Ham maddeye uygun bonuslu Royal City oranlarını otomatik uygular ve hangi şehirde satmanın daha kârlı olduğunu gösterir.
-- **Dönüştürme (Transmute)** — Kaynakları bir üst tier veya enchant seviyesine dönüştürmenin en ucuz rotasını hesaplar.
+- **Dönüştürme (Transmute)** — Kaynakları bir üst tier (`T1–T8`) veya enchant seviyesine (`.0–.4`) dönüştürmenin en ucuz rotasını hesaplar.
 - **İşçi Günlükleri** — Tüm işçi türleri ve seviyeleri (`T4–T8`) arasında en kârlı günlük kullanımını karşılaştırır.
 - **Study (Fame) Hesapla** — Eşya inceleyerek Fame kasarken 1 Fame'in kaç silver'a mal olduğunu ve hedef seviye için gereken adedi hesaplar.
 
